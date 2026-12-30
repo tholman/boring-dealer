@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "error", "suspicious": "error", "perf": "error" },
+  "ignorePatterns": ["dist", "wasm", "**/wasm-binary.ts"],
+  "rules": {
+    // Short names inside short functions, on purpose.
+    "no-shadow": "off",
+    "unicorn/consistent-function-scoping": "off",
+    // sort() and reverse() of a list nobody else has.
+    "unicorn/no-array-sort": "off",
+    "unicorn/no-array-reverse": "off",
+    "unicorn/no-new-array": "off",
+    "oxc/no-map-spread": "off",
+    "typescript/no-confusing-non-null-assertion": "off",
+    "no-unmodified-loop-condition": "off",
+    // A worker, not a window.
+    "unicorn/require-post-message-target-origin": "off",
+    "unicorn/prefer-add-event-listener": "off",
+    // One at a time is the point of a race.
+    "no-await-in-loop": "off",
+    "unicorn/prefer-set-has": "off",
+    "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }]
+  }
+}

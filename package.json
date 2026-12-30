@@ -1,0 +1,38 @@
+{
+  "name": "boring-dealer",
+  "version": "0.2.0",
+  "description": "Deals and solves solitaire, so every game you're dealt can be won.",
+  "keywords": ["solitaire", "patience", "klondike", "freecell", "spider", "solver", "cards"],
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/tholman/boring-dealer.git" },
+  "homepage": "https://github.com/tholman/boring-dealer#readme",
+  "bugs": "https://github.com/tholman/boring-dealer/issues",
+  "type": "module",
+  "sideEffects": false,
+  "engines": { "node": ">=20" },
+  "exports": {
+    ".": { "dealer-source": "./src/index.ts", "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./worker": { "dealer-source": "./src/worker.ts", "types": "./dist/worker.d.ts", "default": "./dist/worker.js" },
+    "./kit": { "dealer-source": "./src/kit.ts", "types": "./dist/kit.d.ts", "default": "./dist/kit.js" }
+  },
+  "files": ["dist"],
+  "publishConfig": { "access": "public" },
+  "scripts": {
+    "wasm": "node scripts/wasm.ts",
+    "build": "tsc -p tsconfig.build.json --emitDeclarationOnly && tsc -p tsconfig.build.json --declaration false --removeComments && node scripts/own-search.ts",
+    "typecheck": "tsc",
+    "lint": "oxlint",
+    "test": "vitest run",
+    "test:quick": "vitest run --exclude '**/{bits,referee,wasm}.test.ts'",
+    "check": "npm run typecheck && npm run lint && npm run test:quick",
+    "fuzz": "node test/fuzz.ts",
+    "report": "node test/report.ts",
+    "bench": "node bench/run.ts",
+    "prepack": "npm run typecheck && npm run lint && npm test && npm run build"
+  },
+  "devDependencies": {
+    "oxlint": "^1.100.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

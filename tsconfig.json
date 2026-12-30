@@ -1,0 +1,29 @@
+{
+  // The library alone, with no DOM types: keeps it usable in any JS runtime.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022"],
+    "types": [],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "isolatedModules": true,
+    // Imports name the real files, and nothing needs compiling: Node runs the source as it is.
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    // The examples import the package by name; this points that at src instead of dist.
+    "customConditions": ["dealer-source"],
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  // These alone use Node.
+  "include": ["src/**/*", "test/**/*", "bench/**/*", "examples/**/*"],
+  "exclude": ["bench/run.ts", "bench/versus.ts", "test/readme.test.ts", "test/layers.test.ts", "src/search/unpack.test.ts", "test/report.ts", "test/example.ts", "test/report.test.ts"]
+}

@@ -1,0 +1,15 @@
+name: Something else
+description: Errors, slow deals, docs, ideas
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: For an error, include the full message and the code that caused it.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version, and browser or Node version
+      placeholder: 0.1.0, Node 24

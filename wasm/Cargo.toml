@@ -1,0 +1,48 @@
+[package]
+name = "dealer"
+version = "0.2.0"
+edition = "2021"
+publish = false
+
+# One game to a build, so a page only loads the one it plays: see ../scripts/wasm.ts.
+[features]
+aces-up = []
+canfield = []
+eight-off = []
+black-hole = []
+forty-thieves = []
+freecell = []
+golf = []
+klondike = []
+monte-carlo = []
+pyramid = []
+scorpion = []
+spider = []
+tripeaks = []
+yukon = []
+# Slower: also makes sure that two positions called the same are. `npm run wasm` tests with it on.
+check = []
+
+[lints.clippy]
+precedence = "allow" # hash << 32 | n reads fine
+needless_range_loop = "allow" # one index into many arrays
+manual_is_multiple_of = "allow"
+nonminimal_bool = "allow"
+wrong_self_convention = "allow"
+
+[lib]
+crate-type = ["cdylib"]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+overflow-checks = false
+
+# The build that's tested: also makes sure that every read and write in raw.rs is in bounds.
+[profile.checked]
+inherits = "release"
+debug-assertions = true
+overflow-checks = false

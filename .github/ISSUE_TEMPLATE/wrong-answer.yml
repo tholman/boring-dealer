@@ -1,0 +1,41 @@
+name: It got a deal wrong
+description: It said lost and you won, or gave you a win that doesn't work
+labels: [bug]
+body:
+  - type: dropdown
+    id: game
+    attributes:
+      label: Game
+      options: [Klondike, FreeCell, Eight Off, Spider, Yukon, Scorpion, Forty Thieves, Canfield, TriPeaks, Pyramid, Golf, Black Hole, Aces Up, Monte Carlo, My own]
+    validations:
+      required: true
+  - type: input
+    id: options
+    attributes:
+      label: Options
+      placeholder: "draw: 3"
+  - type: textarea
+    id: deal
+    attributes:
+      label: Seed or table
+      description: The seed is in the result of `deal()`. If it went wrong halfway through a game, paste the table.
+      placeholder: "411090415"
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What happened?
+      placeholder: "solve() says lost, but I won it like this..."
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report (optional)
+      description: The output of `npm run report -- klondike-draw3 411090415`, with your game and seed.
+  - type: input
+    id: version
+    attributes:
+      label: Version, and browser or Node version
+      placeholder: 0.1.0, Safari 19
