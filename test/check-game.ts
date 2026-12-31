@@ -131,7 +131,8 @@ export function checkGame<S>(
     }
   });
 
-  it.skipIf(!game.dead)(`${game.id}: dead() never gives up on the way to a win`, () => {
+  if (!game.dead) return; // nothing more to check
+  it(`${game.id}: dead() never gives up on the way to a win`, () => {
     const { deals, maxStates, by } = options.wins ?? { deals: 40, maxStates: 4_000 };
     const { wrong } = lines(game);
     const { win } = lines(by ?? game);

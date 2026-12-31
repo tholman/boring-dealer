@@ -1,6 +1,6 @@
 {
   "name": "boring-dealer",
-  "version": "0.2.1",
+  "version": "1.0.0",
   "description": "Deals and solves solitaire, so every game you're dealt can be won.",
   "keywords": ["solitaire", "patience", "klondike", "freecell", "spider", "solver", "cards"],
   "license": "MIT",
