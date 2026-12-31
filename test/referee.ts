@@ -422,7 +422,17 @@ export class Referee {
     const refs = (group: string) => (p[group] ?? []).map((_, index) => ({ group, index }));
     const routes = this.rules.graduates ? [...this.rules.routes, ['tableau', 'foundation'] as const] : this.rules.routes;
     for (const [a, b] of routes) {
-      for (const from of refs(a)) for (const to of refs(b)) for (let count = 1; count <= p[a]![from.index]!.length; count++) add({ type: 'move', from, to, count });
+      for (const from of refs(a)) {
+        const pile = p[a]![from.index]!;
+        for (const to of refs(b)) {
+          if (a === b && from.index === to.index) continue;
+          add({ type: 'move', from, to, count: 1 });
+          // More than one only goes from column to column, face up; or home, as a whole run.
+          if (a !== 'tableau' || this.rules.single) continue;
+          if (b === 'tableau') for (let count = 2; count <= pile.length && pile[pile.length - count]!.up; count++) add({ type: 'move', from, to, count });
+          else if (this.rules.graduates) add({ type: 'move', from, to, count: 13 });
+        }
+      }
     }
     if (this.rules.remove) {
       const piles = [...refs('tableau'), ...refs('waste')].filter((r) => p[r.group]![r.index]!.length > 0);

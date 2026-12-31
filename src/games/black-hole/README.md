@@ -41,6 +41,6 @@ It keeps a queue of every position it has seen, and carries on from the best loo
 
 | | won | lost | unsure | time per deal |
 | --- | --- | --- | --- | --- |
-| Black Hole | 86.7% | 12.0% | 1.4% | 0.39 ms |
+| Black Hole | 86.7% | 12.0% | 1.4% | 0.21 ms |
 
 From 10,000 random deals, timed on an Apple M2.

@@ -61,11 +61,13 @@ export function hopeless({ slots, mask, cover, stock, dealt }: PyramidDeal): boo
   const start = [have(dealt), ...ranks.map((r, x) => (r ? here(x) : gone(x)))];
   const rows = Array.from({ length: facts }, () => new Uint8Array(facts));
   for (const f of start) for (const g of start) rows[f]![g] = 1;
+  const can = moves.map(() => false); // pairs are only ever added: a move that can be made still can
   for (let news = true; news; ) {
     news = false;
-    for (const { needs, makes, ends } of moves) {
-      if (!needs.every((f) => needs.every((g) => rows[f]![g]))) continue;
+    for (const [i, { needs, makes, ends }] of moves.entries()) {
+      if (!(can[i] ||= needs.every((f) => needs.every((g) => rows[f]![g])))) continue;
       for (let g = 0; g < facts; g++) {
+        if (makes.every((f) => rows[f]![g])) continue;
         if (!makes.includes(g) && (ends.includes(g) || !needs.every((f) => rows[f]![g]))) continue;
         for (const f of makes) {
           if (rows[f]![g]) continue;

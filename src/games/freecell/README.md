@@ -59,6 +59,6 @@ It keeps a queue of every position it has seen, and carries on from the best loo
 
 | | won | lost | unsure | time per deal |
 | --- | --- | --- | --- | --- |
-| FreeCell | 99.6% | 0.0% | 0.4% | 0.24 ms |
+| FreeCell | 99.6% | 0.0% | 0.4% | 0.17 ms |
 
 From 10,000 random deals, timed on an Apple M2.

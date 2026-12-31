@@ -57,8 +57,8 @@ It takes the best looking move each time, and starts again a little differently 
 
 | | won | lost | unsure | time per deal |
 | --- | --- | --- | --- | --- |
-| draw 1 | 90.4% | 8.3% | 1.3% | 0.28 ms |
-| draw 3 | 81.3% | 14.4% | 4.3% | 0.47 ms |
-| draw 3, reverse | 89.8% | 6.9% | 3.3% |  |
+| draw 1 | 90.4% | 8.3% | 1.3% | 0.16 ms |
+| draw 3 | 81.3% | 14.4% | 4.3% | 0.36 ms |
+| draw 3, reverse | 89.8% | 6.9% | 3.3% | 0.22 ms |
 
 From 10,000 random deals, timed on an Apple M2.

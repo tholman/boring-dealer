@@ -17,6 +17,8 @@ export interface HintOptions extends SolveOptions {
   samples?: number;
   /** Picks the arrangements. Default 1. */
   seed?: Seed;
+  /** Stop once no other step can win more: only which step comes first is then right, not the counts. */
+  best?: boolean;
 }
 
 export interface Hint {
@@ -29,7 +31,7 @@ export interface Hint {
 
 /** Next steps, best first. Empty when no arrangement was won. */
 export function hint<S, G extends string>(game: Game<S, G>, layout: Layout<NoInfer<G>>, options: HintOptions = {}): Hint[] {
-  const { samples = 20, seed = 1, ...solving } = options;
+  const { samples = 20, seed = 1, best = false, ...solving } = options;
   whole('samples', samples, 1);
   const first = seedOf(seed);
   const hidden: Card[] = [];
@@ -52,6 +54,14 @@ export function hint<S, G extends string>(game: Game<S, G>, layout: Layout<NoInf
     const h = hints.get(name);
     if (h) h.wins++;
     else hints.set(name, { step, wins: 1, samples: tries });
+    if (best && settled([...hints.values()], tries - 1 - i)) break;
   }
   return [...hints.values()].sort((a, b) => b.wins - a.wins); // stable: equal ones stay in the order found
+}
+
+/** With `left` more to come, can none catch up with the first of the best? Of equals, the one found first wins. */
+function settled(hints: readonly Hint[], left: number): boolean {
+  const lead = hints.reduce((a, b) => (b.wins > a.wins ? b : a));
+  const at = hints.indexOf(lead);
+  return left <= lead.wins && hints.every((h, i) => h === lead || h.wins + left < lead.wins + (i < at ? 0 : 1));
 }

@@ -35,6 +35,8 @@ export interface SearchParts<S = unknown> {
   weights?: Weights;
   /** The Game's. */
   hopeless?: (s: S) => boolean;
+  /** The seed of the next search's swaps of neighbouring moves (grade.ts). BitSearch leaves them to the game it's given. */
+  swaps?: () => number;
   seen?: Seen;
   queue?: Queue;
 }
@@ -46,6 +48,8 @@ const MANY = 2 ** 26;
 export interface PackedSearch<S> {
   /** Searches from `s`, or says 'unfit' when it can't be packed. `timed` also gives up when the clock in budget.ts runs out. */
   run(s: S, maxStates: number, how: How, timed?: boolean): BitOutcome | 'unfit';
+  /** Grader's wins() from `s`, if this search can do that. */
+  plays?(s: S, plays: number, easy: number, medium: number): number | undefined;
   /** After a win: the winning moves, forced ones too. */
   readonly path: ArrayLike<number>;
   readonly length: number;

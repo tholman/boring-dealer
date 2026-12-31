@@ -2,7 +2,7 @@
 // Groups are the same words for every game (tableau, stock, waste, foundation,
 // cell, reserve); each game's docs list the ones it reads.
 
-import { card, parseCard, SUITS, type Card, type Suit } from './cards.ts';
+import { card, parseCard, SUITS, type Card, type Laid, type Suit } from './cards.ts';
 
 /**
  * A card code (face up), `"10H"` / `"~KC"` (face down), or an object, face up
@@ -25,7 +25,7 @@ export interface PileData {
   up: boolean[];
 }
 
-export function readCard(c: LayoutCard): { card: Card; faceUp: boolean } {
+export function readCard(c: LayoutCard): Laid {
   if (typeof c === 'number') {
     if (!(Number.isInteger(c) && c >= 0 && c < 52)) throw new Error(`boring-dealer: bad card code ${c}`);
     return { card: c, faceUp: true };

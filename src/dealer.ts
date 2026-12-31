@@ -9,7 +9,7 @@ import { Grader, type Difficulty } from './grade.ts';
 import { hint } from './hint.ts';
 import { lastWinnable } from './last-winnable.ts';
 import { tell, type Move } from './moves.ts';
-import { DEFAULT_TRIES, pick } from './pick.ts';
+import { DEFAULT_TRIES, pick, type Picked, type PickOptions } from './pick.ts';
 import { Solver, type SolveResult } from './search/solve.ts';
 
 /** Named groups of piles, each pile's top card last. A card is `'10H'`, `'~10H'` face down, or `{ rank, suit, faceUp }`. */
@@ -118,17 +118,20 @@ export function dealerFor<S, G extends string>(game: Game<S, G>): Dealer<G> {
 
     deal(seed = anySeed(), { difficulty, tries = DEFAULT_TRIES, accept, ...limit } = {}) {
       let deal: Deal<G> | undefined;
-      pick(game, seed, {
+      solver ??= new Solver(game);
+      if (difficulty) grader ??= new Grader(game);
+      const options = {
         ...states(limit),
         tries,
         ...(difficulty && { difficulty }),
-        accept({ seed, layout, result }) {
+        accept({ seed, layout, result }: Picked<G>) {
           deal = { seed, table: layout, solution: moves(layout, result), ...(difficulty && { difficulty }) };
           if (!accept || accept(deal)) return true;
           deal = undefined;
           return false;
         },
-      });
+      } satisfies PickOptions<G>;
+      pick(game, seed, options, { solver, grader });
       if (!deal) throw new Error(`boring-dealer: none of ${tries} games of ${game.id} would do`);
       return deal;
     },
@@ -149,14 +152,14 @@ export function dealerFor<S, G extends string>(game: Game<S, G>): Dealer<G> {
     },
 
     hint(table, { guesses, ...limit } = {}) {
-      const [best] = hint(game, table, { ...states(limit), ...(guesses !== undefined && { samples: guesses }) });
+      const [best] = hint(game, table, { ...states(limit), ...(guesses !== undefined && { samples: guesses }), best: true });
       return best ? tell(game, table as Layout, [best.step])[0]! : null;
     },
 
     difficulty(table, options) {
       grader ??= new Grader(game);
-      const r = grader.grade(table, states(options));
-      return r.outcome === 'solved' ? r.difficulty : null;
+      solver ??= new Solver(game);
+      return solver.solve(table, states(options)).outcome === 'solved' ? grader.level(table) : null;
     },
 
     odds(table, { plays } = {}) {

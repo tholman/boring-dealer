@@ -38,6 +38,9 @@ interface Snapshot {
   hi: number;
 }
 
+/** Quicker than expect(), which is only asked once they differ. */
+const alike = (a: Snapshot, b: Snapshot): boolean => a.dump === b.dump && a.lo === b.lo && a.hi === b.hi;
+
 export function checkGame<S>(
   game: Game<S>,
   layouts: Layout[] = [1, 2, 3, 4].map((seed) => game.deal(seed)),
@@ -58,10 +61,9 @@ export function checkGame<S>(
   function checkReadOnly(s: S, where: string) {
     const before = snap(s);
     const n = game.moves(s, buf, 0);
-    expect(n, `${where}: moves within maxMoves`).toBeLessThanOrEqual(game.maxMoves);
+    if (n > game.maxMoves) throw new Error(`${where}: ${n} moves, more than maxMoves`);
     const first = Array.from(buf.subarray(0, n));
-    expect(game.moves(s, buf, 0), `${where}: moves() deterministic`).toBe(n);
-    expect(Array.from(buf.subarray(0, n)), `${where}: moves() deterministic`).toEqual(first);
+    if (game.moves(s, buf, 0) !== n || first.some((m, i) => m !== buf[i])) expect(Array.from(buf.subarray(0, n)), `${where}: moves() deterministic`).toEqual(first);
     const out: Step[] = [];
     for (const m of first) game.steps(s, m, out);
     game.forced?.(s);
@@ -69,8 +71,8 @@ export function checkGame<S>(
     game.score?.(s);
     game.won(s);
     const after = snap(s);
-    expect(after, `${where}: read-only methods changed the state`).toEqual(before);
-    expect(after.hi, `${where}: hash hi must not be 0`).not.toBe(0);
+    if (!alike(after, before)) expect(after, `${where}: read-only methods changed the state`).toEqual(before);
+    if (after.hi === 0) throw new Error(`${where}: hash hi must not be 0`);
     return first;
   }
 
@@ -104,7 +106,8 @@ export function checkGame<S>(
           } else if (stack.length > 0) {
             const { token, before } = stack.pop()!;
             game.undo(s, token);
-            expect(snap(s), `${where}: undo didn't restore the state`).toEqual(before);
+            const after = snap(s);
+            if (!alike(after, before)) expect(after, `${where}: undo didn't restore the state`).toEqual(before);
           }
         }
         while (stack.length > 0) {

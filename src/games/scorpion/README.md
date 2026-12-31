@@ -43,6 +43,6 @@ It follows one line of moves as far as it goes, then backs up and tries the next
 
 | | won | lost | unsure | time per deal |
 | --- | --- | --- | --- | --- |
-| Scorpion | 11.7% | 88.1% | 0.2% | 0.10 ms |
+| Scorpion | 11.7% | 88.1% | 0.2% | 0.08 ms |
 
 From 10,000 random deals, timed on an Apple M2.

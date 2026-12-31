@@ -39,25 +39,31 @@ export interface Picked<G extends string = string> {
   result: Solved | Graded;
 }
 
+/** What a caller holds on to between picks. With a grader of its own, it gets no score. */
+interface Kept<S, G extends string> {
+  solver?: Solver<S, G>;
+  grader?: Grader<S, G> | undefined;
+}
+
 /**
  * The first candidate from `base` that the solver wins, and that has the
  * `difficulty` and passes the `accept` you ask for, or undefined after `tries`.
  * A pure function of its inputs: change the budget or an option and picks change.
  */
-export function pick<S, G extends string>(game: Game<S, G>, base: Seed, options: PickOptions<NoInfer<G>> = {}): Picked<G> | undefined {
+export function pick<S, G extends string>(game: Game<S, G>, base: Seed, options: PickOptions<NoInfer<G>> = {}, kept: Kept<S, G> = {}): Picked<G> | undefined {
   const { difficulty, from = 0, tries = DEFAULT_TRIES, accept, ...solving } = options;
   const first = seedOf(base);
   whole('from', from);
   whole('tries', tries, 1);
-  const solver = new Solver(game);
-  const grader = difficulty && new Grader(game);
+  const solver = kept.solver ?? new Solver(game);
+  const grader = difficulty && (kept.grader ?? new Grader(game));
   for (let k = from; k < from + tries; k++) {
     const seed = candidateSeed(first, k);
     const layout = game.deal(seed);
     const solved = solver.solve(layout, solving);
     if (solved.outcome !== 'solved') continue;
-    const result = grader ? grader.rate(layout, solved) : solved;
-    if ('difficulty' in result && result.difficulty !== difficulty) continue;
+    if (grader && grader.level(layout) !== difficulty) continue;
+    const result = grader && !kept.grader ? grader.rate(layout, solved) : solved;
     const picked: Picked<G> = { seed, k, layout, result };
     if (!accept || accept(picked)) return picked;
   }

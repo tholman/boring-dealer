@@ -14,11 +14,12 @@ import { read, Referee, write, type Position } from './referee.ts';
 /**
  * `name`: the referee's rules to use, as in test/games.ts. `positions`: small ones to judge,
  * instead of `count` from late(). `lost`: how many must turn out lost, so both verdicts are really tried.
+ * `wins`: seeds it's known to win, to find lines quicker.
  */
-export function checkRules(name: string, game: Game, { positions, lost = 10, count: tries = 150 }: { positions?: () => Position[]; lost?: number; count?: number } = {}): void {
+export function checkRules(name: string, game: Game, { positions, lost = 10, count: tries = 150, wins = [] }: { positions?: () => Position[]; lost?: number; count?: number; wins?: readonly number[] } = {}): void {
   const referee = new Referee(name);
 
-  if (!positions) checkLines(referee, game);
+  if (!positions) checkLines(referee, game, wins);
 
   // Only for games that claim proofs: the others never say 'unsolvable', and their wins are checked above.
   if (game.complete !== false) it(`${game.id}: its verdict on late positions is the truth`, () => {
@@ -29,7 +30,8 @@ export function checkRules(name: string, game: Game, { positions, lost = 10, cou
       if (truth === undefined) return; // too big to try everything
       count[truth ? 'won' : 'lost']++;
       // As it lies, and with any finished run taken home, are the same position.
-      for (const layout of [write(p), write(referee.settle(p))]) {
+      const settled = referee.settle(p);
+      for (const layout of settled === p ? [write(p)] : [write(p), write(settled)]) {
         expect(solver.solve(layout, { maxStates: 100_000 }).outcome, `position ${i}: ${JSON.stringify(layout)}`).toBe(truth ? 'solved' : 'unsolvable');
       }
     });
@@ -38,11 +40,12 @@ export function checkRules(name: string, game: Game, { positions, lost = 10, cou
   });
 }
 
-function checkLines(referee: Referee, game: Game): void {
+function checkLines(referee: Referee, game: Game, wins: readonly number[]): void {
   it(`${game.id}: every line it finds is legal and wins`, () => {
     const solver = new Solver(game);
     let won = 0;
-    for (let seed = 20_001; won < 30; seed++) {
+    for (let k = 0; won < 30; k++) {
+      const seed = wins[k] ?? 20_001 + k;
       const deal = game.deal(seed);
       const { steps } = solver.solve(deal);
       if (!steps) continue;

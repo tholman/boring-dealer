@@ -2,7 +2,7 @@
 // piles; following the cards along lets each move name them.
 
 import type { Card } from './cards/cards.ts';
-import { formatCard } from './cards/cards.ts';
+import { formatCard, showCard as show } from './cards/cards.ts';
 import { readCard, type Layout } from './cards/layout.ts';
 import type { PileRef, Step } from './cards/step.ts';
 import type { Game } from './game.ts';
@@ -32,17 +32,14 @@ export interface StockRule {
   readonly reverse?: boolean;
 }
 
-/** `"10♥"`. */
-const show = (c: Card): string => formatCard(c).replace(/.$/, (s) => ({ S: '♠', H: '♥', D: '♦', C: '♣' })[s]!);
-
 /** Follows `steps` from `layout`, and tells them card by card. */
 export function tell(game: Pick<Game, 'id' | 'stock'>, layout: Layout, steps: readonly Step[]): Move[] {
-  const piles = new Map<string, Card[]>();
-  for (const [group, list] of Object.entries(layout)) list?.forEach((pile, i) => piles.set(`${group} ${i}`, pile.map((c) => readCard(c).card)));
+  const groups = new Map<string, Card[][]>();
+  for (const [group, piles] of Object.entries(layout)) groups.set(group, (piles ?? []).map((pile) => pile.map((c) => readCard(c).card)));
   const at = ({ group, index }: PileRef): Card[] => {
-    const key = `${group} ${index}`;
-    if (!piles.has(key)) piles.set(key, []);
-    return piles.get(key)!;
+    let piles = groups.get(group);
+    if (!piles) groups.set(group, (piles = []));
+    return (piles[index] ??= []);
   };
   const one = (group: string) => at({ group, index: 0 });
 
@@ -51,10 +48,10 @@ export function tell(game: Pick<Game, 'id' | 'stock'>, layout: Layout, steps: re
       case 'move': {
         const from = at(step.from);
         const to = at(step.to);
-        const cards = from.splice(from.length - step.count);
+        const cards = step.count === 1 ? [from.pop()!] : from.splice(from.length - step.count);
         const what = cards.length === 1 ? show(cards[0]!) : `${show(cards[0]!)} to ${show(cards[cards.length - 1]!)}`;
         const text = `${what} ${onto(step.to, to)}`;
-        to.push(...cards);
+        for (const c of cards) to.push(c);
         return { type: 'move', cards: cards.map((c) => formatCard(c)), from: step.from, to: step.to, text };
       }
       case 'deal': {

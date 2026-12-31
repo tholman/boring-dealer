@@ -52,6 +52,6 @@ It takes the best looking move each time. When it's stuck it starts again, playi
 
 | | won | lost | unsure | time per deal |
 | --- | --- | --- | --- | --- |
-| Forty Thieves | 35.9% | 0.7% | 63.4% | 2.3 ms |
+| Forty Thieves | 35.9% | 0.7% | 63.4% | 2.1 ms |
 
 From 10,000 random deals, timed on an Apple M2.

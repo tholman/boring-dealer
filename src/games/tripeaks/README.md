@@ -41,6 +41,6 @@ It keeps a queue of every position it has seen, and carries on from the best loo
 
 | | won | lost | unsure | time per deal |
 | --- | --- | --- | --- | --- |
-| TriPeaks | 96.3% | 0.3% | 3.4% | 0.14 ms |
+| TriPeaks | 96.3% | 0.3% | 3.4% | 0.10 ms |
 
 From 10,000 random deals, timed on an Apple M2.

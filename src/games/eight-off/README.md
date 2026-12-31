@@ -41,6 +41,6 @@ It keeps a queue of every position it has seen, and carries on from the best loo
 
 | | won | lost | unsure | time per deal |
 | --- | --- | --- | --- | --- |
-| Eight Off | 99.8% | 0.2% | 0.0% | 0.08 ms |
+| Eight Off | 99.8% | 0.2% | 0.0% | 0.05 ms |
 
 From 10,000 random deals, timed on an Apple M2.

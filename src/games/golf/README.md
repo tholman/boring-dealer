@@ -47,6 +47,6 @@ It keeps a queue of every position it has seen, and carries on from the best loo
 
 | | won | lost | unsure | time per deal |
 | --- | --- | --- | --- | --- |
-| Golf | 45.5% | 53.4% | 1.2% | 1.25 ms |
+| Golf | 45.5% | 53.4% | 1.2% | 1.01 ms |
 
 From 10,000 random deals, timed on an Apple M2.

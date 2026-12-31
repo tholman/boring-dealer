@@ -92,7 +92,10 @@ const FRAME = 5; // where its moves begin and end in the arena, the next one, th
  * checking many deals in a row allocates almost nothing.
  */
 export class Solver<S, G extends string = string> {
-  private readonly seen = new SeenSet();
+  private table: SeenSet | undefined; // only made when it's needed: it's half a megabyte, and a packed search has its own
+  private get seen(): SeenSet {
+    return (this.table ??= new SeenSet());
+  }
   private readonly key: Hash64 = { lo: 0, hi: 1 };
   private readonly path = new IntStack(); // moves played since the root, forced ones too
   private readonly tokens = new IntStack(); // their undo tokens, same order
@@ -145,11 +148,11 @@ export class Solver<S, G extends string = string> {
     const how: How = strategy === 'auto' ? usualHow(g) : strategy;
 
     this.sure = true;
-    this.seen.clear();
+    this.table?.clear();
     this.path.length = this.tokens.length = 0;
     const s = g.load(layout);
     this.settle(s);
-    if (g.won(s)) return this.solved(layout, 0);
+    if (g.won(s)) return this.solved(s, 0);
     if (g.dead?.(s)) return { outcome: 'unsolvable', states: 1 };
     if (this.bits) {
       const outcome = this.bits.run(s, maxStates, how, timed);
@@ -159,17 +162,17 @@ export class Solver<S, G extends string = string> {
       if (outcome === 'lost') return { outcome: 'unsolvable', states };
       if (outcome === 'solved') {
         for (let i = 0; i < length; i++) this.path.push(path[i]!);
-        return this.solved(layout, states);
+        return this.solved(s, states);
       }
     }
     g.hash(s, this.key);
     this.seen.add(this.key.lo, this.key.hi);
     const budget = new Budget(maxStates, timed);
     if (how === 'beam') return this.beam(layout, s, budget);
-    return how === 'best-first' ? this.bestFirst(layout, s, budget) : this.depthFirst(layout, s, budget);
+    return how === 'best-first' ? this.bestFirst(s, budget) : this.depthFirst(s, budget);
   }
 
-  private depthFirst(layout: Layout<G>, s: S, budget: Budget): SolveResult {
+  private depthFirst(s: S, budget: Budget): SolveResult {
     const g = this.game;
     const late = g.deadLate === true;
     const dead = late ? undefined : g.dead;
@@ -196,7 +199,7 @@ export class Solver<S, G extends string = string> {
       fd[f + 2] = next + 1;
       this.play(s, this.arena[next]!);
       this.settle(s);
-      if (g.won(s)) return this.solved(layout, states);
+      if (g.won(s)) return this.solved(s, states);
       g.hash(s, key);
       if (!seen.add(key.lo, key.hi) || (dead !== undefined && dead.call(g, s))) continue;
       if (states >= budget.stop && budget.over(states)) return { outcome: 'gave-up', states };
@@ -232,7 +235,7 @@ export class Solver<S, G extends string = string> {
     return lost > d;
   }
 
-  private bestFirst(layout: Layout<G>, s: S, budget: Budget): SolveResult {
+  private bestFirst(s: S, budget: Budget): SolveResult {
     const g = this.game;
     const score = g.score!;
     const dead = g.dead;
@@ -267,7 +270,7 @@ export class Solver<S, G extends string = string> {
         const mark = path.length;
         this.play(s, m);
         this.settle(s);
-        if (g.won(s)) return this.solved(layout, states);
+        if (g.won(s)) return this.solved(s, states);
         g.hash(s, key);
         if (seen.add(key.lo, key.hi) && (dead === undefined || !dead.call(g, s))) {
           if (states >= budget.stop && budget.over(states)) return { outcome: 'gave-up', states };
@@ -358,7 +361,7 @@ export class Solver<S, G extends string = string> {
             const mark = path.length;
             this.play(s, move);
             this.settle(s);
-            if (g.won(s)) return this.solved(layout, states);
+            if (g.won(s)) return this.solved(s, states);
             if (states >= budget.stop && budget.over(states)) return { outcome: 'gave-up', states };
             states++;
             g.hash(s, key);
@@ -490,10 +493,10 @@ export class Solver<S, G extends string = string> {
     frames.length = f + FRAME;
   }
 
-  /** Replays the winning path from a fresh load to turn moves into public steps. */
-  private solved(layout: Layout<G>, states: number): Solved {
+  /** Goes back to the start, and plays the winning path to turn its moves into public steps. */
+  private solved(s: S, states: number): Solved {
     const g = this.game;
-    const s = g.load(layout);
+    while (this.tokens.length > 0) g.undo(s, this.tokens.pop());
     const steps: Step[] = [];
     const { data, length } = this.path;
     for (let i = 0; i < length; i++) {

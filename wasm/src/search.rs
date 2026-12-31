@@ -2,7 +2,7 @@
 // ../../src/search/bit-search.ts, so the same answers: test/check-wasm.ts
 // checks that they are.
 
-use crate::how::{Back, Dice, Doubts, Mood, Shake};
+use crate::how::{Back, Dice, Doubts, Mood, Rng, Shake};
 use crate::order::{front, raise, Queue};
 use crate::seen::{Seen, NIL};
 use alloc::{vec, vec::Vec};
@@ -86,6 +86,12 @@ const DEAD: u32 = 1 << 31;
 /// A timed search gives up here however long it still has: positions are kept, and memory runs out too. In budget.ts as well.
 const MOST: usize = 1 << 22;
 
+// For grading, as in src/grade.ts.
+const MAX_TURNS: u32 = 600;
+const WANDER: f64 = 2.5;
+/// SWAP there, of 2^32.
+const SWAP: u32 = 1_503_238_554;
+
 #[link(wasm_import_module = "js")]
 extern "C" {
     /// Is the time up?
@@ -116,6 +122,7 @@ pub struct Search<G: Game> {
     stop: u32,
     max: u32,
     slice: u32, // positions between two looks at the clock; 0 when it isn't timed
+    swaps: Option<Rng>, // swap neighbouring moves here and there
 }
 
 impl<G: Game> Search<G> {
@@ -136,6 +143,7 @@ impl<G: Game> Search<G> {
             stop: 0,
             max: 0,
             slice: 0,
+            swaps: None,
         }
     }
 
@@ -151,7 +159,8 @@ impl<G: Game> Search<G> {
     }
 
     /// Gives up after `max` positions, or when late() says so if `slice` isn't 0. Goes the game's own way, or depth-first.
-    pub fn run(&mut self, input: &[i32], max: u32, slice: u32, deep: bool) -> i32 {
+    pub fn run(&mut self, input: &[i32], max: u32, slice: u32, deep: bool, swaps: u32) -> i32 {
+        self.swaps = (swaps != 0).then_some(Rng(swaps));
         (self.max, self.slice) = (max, slice);
         self.stop = if slice == 0 { max } else { max.min(slice) };
         self.path.clear();
@@ -519,7 +528,72 @@ impl<G: Game> Search<G> {
         if self.game.blurs(p) {
             self.sure = false;
         }
+        let at = self.moves.len();
         self.game.moves(p, &mut self.moves);
+        if let Some(rng) = &mut self.swaps {
+            for i in at + 1..self.moves.len() {
+                if rng.next() < SWAP {
+                    self.moves.swap(i - 1, i);
+                }
+            }
+        }
+    }
+
+    /// Grader's wins() in src/grade.ts: how many of `plays` games its player wins, or -1 when the position doesn't fit.
+    pub fn plays(&mut self, input: &[i32], plays: u32, easy: u32, medium: u32) -> i32 {
+        self.swaps = None;
+        let Some(root) = self.game.load(input) else { return -1 };
+        let mut rng = Rng(1);
+        let mut won = 0;
+        for left in (0..plays).rev() {
+            let Some(win) = self.player(root, &mut rng) else { return -1 };
+            won += win as u32;
+            if easy > 0 && (won >= easy || won + left < medium || (won >= medium && won + left < easy)) {
+                break;
+            }
+        }
+        won as i32
+    }
+
+    /// One game by the player: is it won? None when a position doesn't fit.
+    fn player(&mut self, mut p: G::Pos, rng: &mut Rng) -> Option<bool> {
+        self.seen.clear();
+        let mut rank: Vec<f64> = Vec::new();
+        'turns: for _ in 0..MAX_TURNS {
+            if !self.settle(&mut p, false) {
+                return None;
+            }
+            if self.game.won(&p) {
+                return Some(true);
+            }
+            self.moves.clear();
+            self.list(&p);
+            rank.clear();
+            for i in 0..self.moves.len() {
+                rank.push(i as f64 + rng.next() as f64 / 4_294_967_296.0 * WANDER);
+            }
+            for _ in 0..rank.len() {
+                let mut best = 0;
+                for i in 1..rank.len() {
+                    if rank[i] < rank[best] {
+                        best = i;
+                    }
+                }
+                rank[best] = f64::INFINITY;
+                let mut q = p;
+                if !self.game.play(&mut q, self.moves[best] & MOVE) {
+                    return None;
+                }
+                let Search { game, seen, .. } = self;
+                if seen.add(q, game.hash(&q), |a, b| game.same(a, b), |_| false, |p| game.keep(p), |p| game.hash(p)) {
+                    game.keep(&mut q);
+                    p = q;
+                    continue 'turns;
+                }
+            }
+            return Some(false);
+        }
+        Some(false)
     }
 
     /// There was nothing left to try.

@@ -16,6 +16,8 @@ import type { Layout } from './cards/layout.ts';
 import { whole } from './check.ts';
 import type { Game } from './game.ts';
 import type { Hash64 } from './math/hash.ts';
+import type { PackedSearch, SearchType } from './search/bit-search.ts';
+import { IntStack } from './search/ints.ts';
 import { SeenSet } from './search/seen.ts';
 import { DEFAULT_MAX_STATES, Solver, type Solved, type SolveOptions, type Unsolved } from './search/solve.ts';
 
@@ -41,29 +43,37 @@ export interface Graded extends Solved {
 export type GradeResult = Graded | Unsolved;
 
 const PLAYS = 40;
+/** Turns before a game is called lost. MAX_TURNS in wasm/src/search.rs too. */
 const MAX_TURNS = 600;
-/** How far down its list of moves the player's eye wanders. */
+/** How far down its list of moves the player's eye wanders. WANDER there. */
 const WANDER = 2.5;
 const SEARCHES = 7;
+/** Of the searches: the middle one is no higher than a number once this many aren't. */
+const HALF = (SEARCHES + 1) / 2;
 /** Each may take this many times the game's own budget, so the hardest deals still differ. */
 const ROOM = 4;
-/** Chance that a search swaps two neighbouring moves. */
+/** Chance that a search swaps two neighbouring moves. SWAP in wasm/src/search.rs. */
 const SWAP = 0.35;
 
 /** Grades deals of one game. Keep one to grade many. */
 export class Grader<S, G extends string = string> {
   readonly game: Game<S, G>;
   private readonly solver: Solver<S, G>;
-  private readonly seen = new SeenSet();
+  /** The game's search, which may know how to play the player's games too. */
+  private readonly packed: PackedSearch<S> | undefined;
+  private readonly seen = new SeenSet(1 << 11); // room for MAX_TURNS, and no more to wipe
   private readonly key: Hash64 = { lo: 0, hi: 1 };
   private readonly moves: Int32Array;
   private readonly rank: Float64Array;
+  private readonly tokens = new IntStack();
   private rng: Rng = mulberry32(0);
-  private shuffled: Solver<S, G> | undefined;
+  private swaps = 0; // the seed of a search's swaps
+  private swapping: Solver<S, G> | undefined;
 
   constructor(game: Game<S, G>) {
     this.game = game;
     this.solver = new Solver(game);
+    this.packed = game.bits && game.search && new game.search(game.bits, game.maxMoves, { weights: game.weights });
     this.moves = new Int32Array(game.maxMoves);
     this.rank = new Float64Array(game.maxMoves);
   }
@@ -81,57 +91,111 @@ export class Grader<S, G extends string = string> {
     return { ...solved, difficulty: score <= cuts[0] ? 'easy' : score <= cuts[1] ? 'medium' : 'hard', score, by };
   }
 
+  /** The difficulty that rate() gives a deal that can be won, without the score: quicker, as it stops once that's settled. */
+  level(layout: Layout<NoInfer<G>>): Difficulty {
+    const { by, cuts } = this.game.grading ?? DEFAULT_GRADING;
+    if (by === 'player') {
+      const enough = (cut: number) => {
+        let won = 0;
+        while (1 - won / PLAYS > cut) won++;
+        return won;
+      };
+      const [easy, medium] = [enough(cuts[0]), enough(cuts[1])];
+      const won = this.wins(layout, PLAYS, easy, medium);
+      return won >= easy ? 'easy' : won >= medium ? 'medium' : 'hard';
+    }
+    let easy = 0;
+    let hard = 0;
+    for (let left = SEARCHES - 1; ; left--) {
+      const states = this.search(layout, SEARCHES - 1 - left, Math.max(1, Math.floor(cuts[1])));
+      if (states <= cuts[0]) easy++;
+      else if (states > cuts[1]) hard++;
+      if (easy >= HALF) return 'easy';
+      if (hard >= HALF) return 'hard';
+      if (easy + left < HALF && hard + left < HALF) return 'medium';
+    }
+  }
+
   /** The share of `plays` games the player wins. */
   odds(layout: Layout<NoInfer<G>>, plays = PLAYS): number {
     whole('plays', plays, 1);
-    this.rng = mulberry32(1);
-    let won = 0;
-    for (let i = 0; i < plays; i++) if (this.play(layout)) won++;
-    return won / plays;
+    return this.wins(layout, plays) / plays;
   }
 
-  /** One game by the player, who never goes back and never repeats a position. */
-  private play(layout: Layout<G>): boolean {
-    const { game: g, seen, key, moves, rank } = this;
-    const s = g.load(layout);
-    seen.clear();
+  /** Games the player wins, of `plays`. With `easy`, it stops once it's settled whether there will be that many, or `medium`, or fewer. */
+  private wins(layout: Layout<G>, plays: number, easy = 0, medium = 0): number {
+    const s = this.game.load(layout);
+    const quick = this.packed?.plays?.(s, plays, easy, medium);
+    if (quick !== undefined) return quick;
+    this.rng = mulberry32(1);
+    let won = 0;
+    for (let left = plays - 1; left >= 0; left--) {
+      if (this.play(s)) won++;
+      if (easy > 0 && (won >= easy || won + left < medium || (won >= medium && won + left < easy))) break;
+    }
+    return won;
+  }
+
+  /** One game by the player, who never goes back and never repeats a position. Leaves `s` as it was. */
+  private play(s: S): boolean {
+    const { game: g, tokens } = this;
+    this.seen.clear();
+    let won = false;
     for (let turn = 0; turn < MAX_TURNS; turn++) {
-      for (let f = g.forced?.(s) ?? -1; f >= 0; f = g.forced!(s)) g.play(s, f);
-      if (g.won(s)) return true;
-      const n = g.moves(s, moves, 0);
-      for (let i = 0; i < n; i++) rank[i] = i + this.rng() * WANDER;
-      let moved = false;
-      for (let left = n; left > 0 && !moved; left--) {
-        let best = 0;
-        for (let i = 1; i < n; i++) if (rank[i]! < rank[best]!) best = i;
-        rank[best] = Infinity;
-        const token = g.play(s, moves[best]!);
-        g.hash(s, key);
-        moved = seen.add(key.lo, key.hi);
-        if (!moved) g.undo(s, token);
+      for (let f = g.forced?.(s) ?? -1; f >= 0; f = g.forced!(s)) tokens.push(g.play(s, f));
+      won = g.won(s);
+      if (won || !this.turn(s)) break;
+    }
+    while (tokens.length > 0) g.undo(s, tokens.pop());
+    return won;
+  }
+
+  /** The player's next move. False when there is none to somewhere new. */
+  private turn(s: S): boolean {
+    const { game: g, seen, key, moves, rank, tokens } = this;
+    const n = g.moves(s, moves, 0);
+    for (let i = 0; i < n; i++) rank[i] = i + this.rng() * WANDER;
+    for (let left = n; left > 0; left--) {
+      let best = 0;
+      for (let i = 1; i < n; i++) if (rank[i]! < rank[best]!) best = i;
+      rank[best] = Infinity;
+      const token = g.play(s, moves[best]!);
+      g.hash(s, key);
+      if (seen.add(key.lo, key.hi)) {
+        tokens.push(token);
+        return true;
       }
-      if (!moved) return false;
+      g.undo(s, token);
     }
     return false;
   }
 
   /** Positions a search takes: the middle one of SEARCHES, each with its own shuffle of the move order. */
   private effort(layout: Layout<G>): number {
-    const maxStates = ROOM * (this.game.maxStates ?? DEFAULT_MAX_STATES);
-    this.shuffled ??= new Solver(this.shuffling());
     const runs: number[] = [];
+    let most = Infinity;
     for (let i = 0; i < SEARCHES; i++) {
-      this.rng = mulberry32(100 + i);
-      const r = this.shuffled.solve(layout, { maxStates });
-      runs.push(r.outcome === 'solved' ? r.states : maxStates + 1);
+      runs.push(this.search(layout, i, most));
+      runs.sort((a, b) => a - b);
+      most = runs[HALF - 1] ?? most; // the middle one can't be higher, so no search needs to go on for longer
     }
-    return runs.sort((a, b) => a - b)[SEARCHES >> 1]!;
+    return runs[HALF - 1]!;
+  }
+
+  /** Positions search `i` takes, or more than `most`. */
+  private search(layout: Layout<G>, i: number, most: number): number {
+    const maxStates = Math.min(Math.max(1, most), ROOM * (this.game.maxStates ?? DEFAULT_MAX_STATES));
+    this.swapping ??= new Solver(this.swapped());
+    this.swaps = 100 + i;
+    this.rng = mulberry32(this.swaps);
+    const { outcome, states } = this.swapping.solve(layout, { maxStates });
+    return outcome === 'solved' ? states : maxStates + 1;
   }
 
   /** The same game, its moves offered in a slightly different order each time. */
-  private shuffling(): Game<S, G> {
+  private swapped(): Game<S, G> {
     const { game } = this;
-    const { bits } = game;
+    const { bits, search: Search } = game;
     const jiggle = (out: Int32Array, at: number, n: number): number => {
       for (let i = at; i + 1 < at + n; i++) {
         if (this.rng() >= SWAP) continue;
@@ -141,11 +205,20 @@ export class Grader<S, G extends string = string> {
       }
       return n;
     };
+    const swaps = () => this.swaps;
     // Built on the originals, so everything but moves() is still theirs.
     return Object.assign(Object.create(game) as Game<S, G>, {
       moves: (s: S, out: Int32Array, at: number, brief?: boolean) => jiggle(out, at, game.moves(s, out, at, brief)),
-      search: undefined, // the shuffling is in these bits, so nothing faster will do
       bits: bits && Object.assign(Object.create(bits) as typeof bits, { moves: (p: Int32Array, q: number, out: Int32Array, at: number, brief?: boolean) => jiggle(out, at, bits.moves(p, q, out, at, brief)) }),
+      // It swaps by itself, from the same seed.
+      search:
+        Search &&
+        class extends Search {
+          constructor(...[g, maxMoves, parts]: ConstructorParameters<SearchType<S>>) {
+            super(g, maxMoves, { ...parts, swaps });
+          }
+        },
+      hopeless: undefined, // it can be won, or it wouldn't be graded
     });
   }
 }

@@ -24,6 +24,7 @@ import { spider } from '../src/games/spider/rules.ts';
 import { tripeaks } from '../src/games/tripeaks/rules.ts';
 import { yukon } from '../src/games/yukon/rules.ts';
 import { Solver } from '../src/search/solve.ts';
+import { fnv } from './fnv.ts';
 
 interface Case {
   game: () => Game;
@@ -57,13 +58,6 @@ const CASES: Record<string, Case> = {
   'spider-2-complete': { game: () => spider({ suits: 2, proofs: true }), maxStates: 10_000, solves: 5, digest: 'add232c1' },
   'spider-4-complete': { game: () => spider({ suits: 4, proofs: true }), maxStates: 10_000, solves: 5, digest: '4144b6b5' },
 };
-
-/** FNV-1a over the text's UTF-16 units, as 8 hex digits. */
-function fnv(text: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
-  return (h >>> 0).toString(16).padStart(8, '0');
-}
 
 /** Everything a game does along a seeded walk from its deal of `seed`. */
 function walk(game: Game, seed: number, length: number): string {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { GAMES } from '../test/games.ts';
 import { freecell } from './games/freecell/rules.ts';
 import { klondike } from './games/klondike/rules.ts';
 import { hint } from './hint.ts';
@@ -27,6 +28,14 @@ describe('hint', () => {
       const deal = game.deal(4);
       expect(swapped(deal)).not.toEqual(deal);
       expect(hint(game, swapped(deal), { samples: 8 })).toEqual(hint(game, deal, { samples: 8 }));
+    }
+  });
+
+  it.each(Object.entries(GAMES))('%s: the best alone is the first of them all', (_, make) => {
+    const game = make();
+    for (let seed = 1; seed <= 6; seed++) {
+      const all = hint(game, game.deal(seed), { samples: 9, maxStates: 400 });
+      expect(hint(game, game.deal(seed), { samples: 9, maxStates: 400, best: true })[0]?.step).toEqual(all[0]?.step);
     }
   });
 

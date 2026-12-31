@@ -48,8 +48,8 @@ With 1 suit it takes the best looking move each time, and starts again when it's
 
 | | won | lost | unsure | time per deal |
 | --- | --- | --- | --- | --- |
-| 1 suit | 100.0% | 0.0% | 0.0% | 0.21 ms |
-| 2 suits | 98.3% | 0.0% | 1.8% | 0.73 ms |
-| 4 suits | 96.4% | 0.0% | 3.6% | 4.4 ms |
+| 1 suit | 100.0% | 0.0% | 0.0% | 0.16 ms |
+| 2 suits | 98.3% | 0.0% | 1.8% | 0.63 ms |
+| 4 suits | 96.4% | 0.0% | 3.6% | 4.0 ms |
 
 From 10,000 random deals (3,000 for 4 suits), timed on an Apple M2.

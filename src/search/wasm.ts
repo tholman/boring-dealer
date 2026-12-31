@@ -29,8 +29,10 @@ interface Wasm {
   /** Where to write a position, and how many numbers fit. */
   input(): number;
   inputLength(): number;
-  /** An index into OUTCOMES. A `slice` that isn't 0 asks late() every so many positions. */
-  run(maxStates: number, slice: number, deep: boolean): number;
+  /** An index into OUTCOMES. A `slice` that isn't 0 asks late() every so many positions. `swaps` is SearchParts'; 0 for none. */
+  run(maxStates: number, slice: number, deep: boolean, swaps: number): number;
+  /** Grader's wins(), or -1 when the position doesn't fit. */
+  plays(plays: number, easy: number, medium: number): number;
   states(): number;
   path(): number;
   pathLength(): number;
@@ -64,18 +66,31 @@ export function inWasm<S>({ binary, how: its, deep, write }: WasmGame<S>, Plain:
     states = 0;
     private plain: PackedSearch<S> | undefined;
     private readonly make: () => PackedSearch<S>;
+    private readonly swaps: (() => number) | undefined;
 
     constructor(g: BitGame<S>, maxMoves: number, parts?: SearchParts<S>) {
       this.make = () => new Plain(g, maxMoves, parts);
+      this.swaps = parts?.swaps;
+    }
+
+    /** Hands the position over. False when it doesn't fit. */
+    private enter(wasm: Wasm, s: S): boolean {
+      const input = new Int32Array(wasm.memory.buffer, wasm.input(), wasm.inputLength());
+      let n = 0;
+      write(s, (x) => (input[n++] = x));
+      return n <= input.length;
+    }
+
+    plays(s: S, plays: number, easy: number, medium: number): number | undefined {
+      const wasm = startWasm(binary);
+      const won = wasm && plays < 2 ** 31 && this.enter(wasm, s) ? wasm.plays(plays, easy, medium) : -1;
+      return won < 0 ? undefined : won;
     }
 
     run(s: S, maxStates: number, how: How, timed = false): BitOutcome | 'unfit' {
       const wasm = (how === its || (deep && how === 'depth-first')) && maxStates < 2 ** 31 ? startWasm(binary) : null;
       if (wasm) {
-        const input = new Int32Array(wasm.memory.buffer, wasm.input(), wasm.inputLength());
-        let n = 0;
-        write(s, (x) => (input[n++] = x));
-        const outcome = n <= input.length ? OUTCOMES[wasm.run(maxStates, timed ? SLICE : 0, how !== its)]! : 'unfit';
+        const outcome = this.enter(wasm, s) ? OUTCOMES[wasm.run(maxStates, timed ? SLICE : 0, how !== its, this.swaps?.() ?? 0)]! : 'unfit';
         if (outcome !== 'unfit') {
           this.states = wasm.states();
           this.length = wasm.pathLength();

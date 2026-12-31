@@ -46,6 +46,6 @@ It throws out everything it can, then tries every way to fill the empty columns.
 
 | | won | lost | unsure | time per deal |
 | --- | --- | --- | --- | --- |
-| Aces Up | 23.6% | 0.0% | 76.4% | 0.25 ms |
+| Aces Up | 23.6% | 0.0% | 76.4% | 0.14 ms |
 
 From 10,000 random deals, timed on an Apple M2.

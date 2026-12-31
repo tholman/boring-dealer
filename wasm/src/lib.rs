@@ -41,10 +41,15 @@ pub extern "C" fn input() -> *mut i32 {
 pub extern "C" fn inputLength() -> usize {
     unsafe { INPUT.len() }
 }
-/// Searches from the position at input() until it has reached `max`, or asks js.late() every `slice` if that isn't 0: 0 won, 1 all tried, 2 gave up, 3 didn't fit, 4 proved lost.
+/// Searches from the position at input() until it has reached `max`, or asks js.late() every `slice` if that isn't 0: 0 won, 1 all tried, 2 gave up, 3 didn't fit, 4 proved lost. `swaps` seeds the swaps of neighbouring moves, unless it's 0.
 #[no_mangle]
-pub extern "C" fn run(max: u32, slice: u32, deep: bool) -> i32 {
-    unsafe { SEARCH.run(&INPUT, max, slice, deep) }
+pub extern "C" fn run(max: u32, slice: u32, deep: bool, swaps: u32) -> i32 {
+    unsafe { SEARCH.run(&INPUT, max, slice, deep, swaps) }
+}
+/// Grader's wins() in src/grade.ts from the position at input(), or -1 when it didn't fit.
+#[no_mangle]
+pub extern "C" fn plays(plays: u32, easy: u32, medium: u32) -> i32 {
+    unsafe { SEARCH.plays(&INPUT, plays, easy, medium) }
 }
 #[no_mangle]
 pub extern "C" fn states() -> u32 {

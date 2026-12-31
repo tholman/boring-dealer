@@ -26,13 +26,31 @@ export const isRed = (c: Card): boolean => RED[c] === 1;
 const RANK_NAMES = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const SUIT_LETTERS = 'SHDC';
 
+// Every name there is, made once: a win names hundreds.
+const named = (before: string, suits: string): readonly string[] => Array.from({ length: 52 }, (_, c) => before + RANK_NAMES[RANK[c]! - 1] + suits[SUIT[c]!]);
+const UP = named('', SUIT_LETTERS);
+const DOWN = named('~', SUIT_LETTERS);
+const SHOWN = named('', '♠♥♦♣');
+
 /** `"10H"`, `"AS"`; face down with a leading `~`. */
-export function formatCard(c: Card, faceUp = true): string {
-  return (faceUp ? '' : '~') + RANK_NAMES[RANK[c]! - 1] + SUIT_LETTERS[SUIT[c]!];
+export const formatCard = (c: Card, faceUp = true): string => (faceUp ? UP : DOWN)[c]!;
+
+/** `"10♥"`. */
+export const showCard = (c: Card): string => SHOWN[c]!;
+
+/** A card, and which way it lies. */
+export interface Laid {
+  readonly card: Card;
+  readonly faceUp: boolean;
 }
+const LAID = new Map<string, Laid>();
+UP.forEach((name, card) => LAID.set(name, { card, faceUp: true }));
+DOWN.forEach((name, card) => LAID.set(name, { card, faceUp: false }));
 
 /** Reads `"10H"`, `"as"`, `"TD"`; a leading `~` means face down. */
-export function parseCard(text: string): { card: Card; faceUp: boolean } {
+export function parseCard(text: string): Laid {
+  const laid = LAID.get(text);
+  if (laid) return laid;
   let t = text.trim().toUpperCase();
   const faceUp = !t.startsWith('~');
   if (!faceUp) t = t.slice(1);

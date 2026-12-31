@@ -108,23 +108,24 @@ export interface AcesUpOptions {
 export function isStuck({ cols, stock, stockLen }: AcesUpState): boolean {
   const piles: Card[][] = [];
   const gone: boolean[][] = [];
+  const top: number[] = []; // of each column, the highest card that isn't gone: it can show that one, and all above it
   for (let c = 0; c < COLS; c++) {
     if (cols.len[c] === 0) return false;
     piles.push(Array.from({ length: cols.len[c]! }, (_, i) => cols.at(c, i)));
     gone.push(piles[c]!.map(() => false));
+    top.push(cols.len[c]! - 1);
   }
-  const shows = (c: number): Card[] => piles[c]!.slice(gone[c]!.lastIndexOf(false));
   const beaten = (card: Card, c: number): boolean =>
-    piles.some((_, d) => d !== c && shows(d).some((x) => SUIT[x] === SUIT[card] && VALUE[x]! > VALUE[card]!));
+    piles.some((pile, d) => d !== c && pile.some((x, i) => i >= top[d]! && SUIT[x] === SUIT[card] && VALUE[x]! > VALUE[card]!));
 
   for (let left = stockLen; ; ) {
     for (let more = true; more; ) {
       more = false;
       for (let c = 0; c < COLS; c++) {
-        for (let top = gone[c]!.lastIndexOf(false); beaten(piles[c]![top]!, c); more = true) {
-          gone[c]![top] = true;
-          top = gone[c]!.lastIndexOf(false);
-          if (top < 0) return false;
+        for (; beaten(piles[c]![top[c]!]!, c); more = true) {
+          gone[c]![top[c]!] = true;
+          top[c] = gone[c]!.lastIndexOf(false);
+          if (top[c]! < 0) return false;
         }
       }
     }
@@ -132,6 +133,7 @@ export function isStuck({ cols, stock, stockLen }: AcesUpState): boolean {
     for (let c = 0; c < COLS && left > 0; c++) {
       piles[c]!.push(stock[--left]!);
       gone[c]!.push(false);
+      top[c] = piles[c]!.length - 1;
     }
   }
   return piles.some((pile, c) => pile.some((card, i) => !gone[c]![i] && RANK[card] !== 1));
