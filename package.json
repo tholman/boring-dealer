@@ -23,7 +23,7 @@
     "typecheck": "tsc",
     "lint": "oxlint",
     "test": "vitest run",
-    "test:quick": "vitest run --exclude '**/{bits,referee,wasm}.test.ts'",
+    "test:quick": "vitest run --exclude '**/{bits,referee,*.referee,wasm}.test.ts'",
     "check": "npm run typecheck && npm run lint && npm run test:quick",
     "fuzz": "node test/fuzz.ts",
     "report": "node test/report.ts",

@@ -33,7 +33,7 @@ describe('layers', () => {
   it('every game has the same files, and a page of its own', () => {
     for (const game of readdirSync(join(root, 'src/games'), { withFileTypes: true })) {
       if (!game.isDirectory()) continue;
-      for (const file of ['README.md', 'rules.ts', 'rules.test.ts', 'bits.ts', 'bits.test.ts', 'referee.test.ts', 'wasm.ts', 'wasm-binary.ts']) expect(existsSync(join(root, 'src/games', game.name, file)), `${game.name}/${file}`).toBe(true);
+      for (const file of ['README.md', 'rules.ts', 'rules.test.ts', 'bits.ts', 'bits.test.ts', 'referee.test.ts', 'wasm.ts', 'wasm.test.ts', 'wasm-binary.ts']) expect(existsSync(join(root, 'src/games', game.name, file)), `${game.name}/${file}`).toBe(true);
       expect(readFileSync(join(root, 'README.md'), 'utf8')).toContain(`./src/games/${game.name}/README.md`);
     }
   });

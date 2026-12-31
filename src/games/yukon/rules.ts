@@ -180,6 +180,7 @@ export function yukon(options: YukonOptions = {}): Game<YukonState, YukonGroup> 
     for (let more = true; more; ) {
       more = false;
       for (let card = 0; card < 52; card++) {
+        if (homed[card] && moved[card]) continue;
         const c = column[card]!;
         const away = c === NO_CARD;
         if (!homed[card] && opens(card) && (RANK[card] === 1 || homed[card - 1])) {

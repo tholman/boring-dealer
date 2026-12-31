@@ -24,6 +24,13 @@ export interface BitsOptions {
   layouts?: Layout[];
 }
 
+/** Quicker than expect(), which is only asked once they differ. */
+const same = (a: ArrayLike<number>, b: ArrayLike<number>): boolean => {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+};
+
 /** The game without its packed twin. */
 export const plain = <S>(game: Game<S>): Game<S> => ({ ...game, bits: undefined });
 
@@ -62,12 +69,14 @@ export function checkBits<S>(game: Game<S>, options: BitsOptions = {}): void {
           blurs: b.blurs?.(p, q) ?? false,
         };
         const want = { moves: Array.from(outA.subarray(0, n)), forced, score: game.score?.(s), mood: game.mood?.(s, likes), dead: game.dead?.(s) ?? false, won: game.won(s), blurs: game.blurs?.(s) ?? false };
-        if (JSON.stringify(got) !== JSON.stringify(want)) expect(got, `walk ${w} action ${a}\n${game.dump(s)}`).toEqual(want);
-        expect(p.slice(q, q + b.words), 'reading changed the position').toEqual(before);
+        const agree = same(got.moves, want.moves) && got.forced === want.forced && got.score === want.score && got.mood === want.mood && got.dead === want.dead && got.won === want.won && got.blurs === want.blurs;
+        if (!agree) expect(got, `walk ${w} action ${a}\n${game.dump(s)}`).toEqual(want);
+        if (!same(p.subarray(q, q + b.words), before)) throw new Error(`walk ${w} action ${a}: reading changed the position`);
         if (game.weights?.brief) {
           const few = Array.from(outA.subarray(0, game.moves(s, outA, 0, true)));
-          expect(Array.from(outB.subarray(0, b.moves(p, q, outB, 0, true))), `walk ${w} action ${a}, brief`).toEqual(few);
-          expect(few, 'the brief moves, in the same order').toEqual(want.moves.filter((m) => few.includes(m)));
+          const packed = outB.subarray(0, b.moves(p, q, outB, 0, true));
+          if (!same(packed, few)) expect(Array.from(packed), `walk ${w} action ${a}, brief`).toEqual(few);
+          if (!same(few, want.moves.filter((m) => few.includes(m)))) throw new Error(`walk ${w} action ${a}: the brief moves are in another order`);
         }
         const h = `${hash.lo},${hash.hi}`;
         const k = key.join();

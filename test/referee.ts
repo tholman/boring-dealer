@@ -32,11 +32,17 @@ const copy = (p: Position): Position => {
   return out;
 };
 const name = (c: Card) => (c.up ? '' : '~') + RANKS[c.rank - 1] + c.suit;
+/** One letter a card. */
+const letter = (c: Card) => String.fromCharCode(64 + c.rank + 16 * SUITS.indexOf(c.suit) + (c.up ? 64 : 0));
 /** Piles of the `alike` groups may trade places. */
 const key = (p: Position, alike: readonly string[] = []) => {
   let out = '';
   for (const g in p) {
-    const piles = p[g]!.map((pile) => pile.map(name).join(''));
+    const piles = p[g]!.map((pile) => {
+      let text = '';
+      for (const c of pile) text += letter(c);
+      return text;
+    });
     out += (alike.includes(g) ? piles.sort() : piles).join('|') + '|';
   }
   return out;
@@ -100,7 +106,7 @@ const klondike = (draw: number, reverse: boolean): Rules => ({
     if (from.group !== 'tableau' && cards.length !== 1) return false;
     if (to.group === 'foundation') return cards.length === 1 && builds(p, cards[0]!, to);
     const on = top(p.tableau![to.index]!);
-    return isRun(cards, alternate) && (on ? alternate(cards[0]!, on) : cards[0]!.rank === KING);
+    return (on ? alternate(cards[0]!, on) : cards[0]!.rank === KING) && isRun(cards, alternate);
   },
   deal: (p) => turn(p, draw, p.waste![0]!),
   redeal(p) {
@@ -127,7 +133,7 @@ const canfield: Rules = {
       return cards.length === 1 && cards[0]!.suit === SUITS[to.index] && cards[0]!.rank === due && p.foundation![to.index]!.length < 13;
     }
     const on = top(p.tableau![to.index]!);
-    return isRun(cards, around) && (!on || around(cards[0]!, on));
+    return (!on || around(cards[0]!, on)) && isRun(cards, around);
   },
   deal: (p) => turn(p, 3, p.waste![0]!),
   redeal: klondike(3, false).redeal!,
@@ -144,7 +150,7 @@ const freecell: Rules = {
     const on = top(p.tableau![to.index]!);
     const cells = p.cell!.filter((c) => c.length === 0).length;
     const columns = p.tableau!.filter((t, i) => t.length === 0 && i !== to.index).length;
-    return isRun(cards, alternate) && cards.length <= (cells + 1) * 2 ** columns && (!on || alternate(cards[0]!, on));
+    return (!on || alternate(cards[0]!, on)) && cards.length <= (cells + 1) * 2 ** columns && isRun(cards, alternate);
   },
   won: allHome(52),
 };
@@ -165,7 +171,7 @@ const spider: Rules = {
   routes: [['tableau', 'tableau']],
   move(p, cards, _from, to) {
     const on = top(p.tableau![to.index]!);
-    return isRun(cards, inSuit) && (!on || down(cards[0]!, on));
+    return (!on || down(cards[0]!, on)) && isRun(cards, inSuit);
   },
   deal: (p) => p.tableau!.every((t) => t.length > 0) && p.tableau!.map((t) => turn(p, 1, t)).some(Boolean),
   graduates: true,
@@ -200,8 +206,9 @@ const fortyThieves: Rules = {
     if (from.group === 'waste' && cards.length !== 1) return false;
     if (to.group === 'foundation') return cards.length === 1 && builds(p, cards[0]!, to, true);
     const on = top(p.tableau![to.index]!);
+    if (on && !inSuit(cards[0]!, on)) return false;
     const columns = p.tableau!.filter((t, i) => t.length === 0 && i !== to.index).length;
-    return isRun(cards, inSuit) && cards.length <= 2 ** columns && (!on || inSuit(cards[0]!, on));
+    return cards.length <= 2 ** columns && isRun(cards, inSuit);
   },
   deal: (p) => turn(p, 1, p.waste![0]!),
   alike: ['tableau', 'foundation'],
@@ -340,12 +347,19 @@ export class Referee {
     return this.rules.won(p);
   }
 
-  /** The position after one legal step, or undefined. Whole runs stay put until their own step takes them home. */
-  private try(p: Position, step: RefStep): Position | undefined {
+  /** What has to happen before anything else: an empty column to fill from the reserve, or a column's whole run to take home. -1 when nothing does. */
+  private first(p: Position): { hole: number; due: number } {
     const { rules } = this;
-    const hole = rules.refills && p.reserve![0]!.length > 0 ? p.tableau!.findIndex((t) => t.length === 0) : -1;
+    return {
+      hole: rules.refills && p.reserve![0]!.length > 0 ? p.tableau!.findIndex((t) => t.length === 0) : -1,
+      due: rules.graduates ? p.tableau!.findIndex((t) => this.whole(t)) : -1,
+    };
+  }
+
+  /** The position after one legal step, or undefined. Whole runs stay put until their own step takes them home. */
+  private try(p: Position, step: RefStep, { hole, due } = this.first(p)): Position | undefined {
+    const { rules } = this;
     if (hole >= 0 && !(step.type === 'move' && step.from.group === 'reserve' && step.to.group === 'tableau' && step.to.index === hole)) return undefined;
-    const due = rules.graduates ? p.tableau!.findIndex((t) => this.whole(t)) : -1;
     if (step.type === 'move') {
       const from = p[step.from.group]?.[step.from.index];
       const to = p[step.to.group]?.[step.to.index];
@@ -358,10 +372,10 @@ export class Referee {
         if (step.to.group !== 'foundation' || step.count !== 13 || to.length > 0 || step.from.group !== 'tableau' || !this.whole(from)) return undefined;
       } else {
         if (!rules.routes.some(([a, b]) => a === step.from.group && b === step.to.group)) return undefined;
-        // TriPeaks shows a card as face down until it is uncovered; its own rule says when.
-        if (rules !== tripeaks && cards.some((c) => !c.up)) return undefined;
         if ((rules.single || rules === tripeaks) && step.count !== 1) return undefined;
         if (!rules.move(p, cards, step.from, step.to)) return undefined;
+        // TriPeaks shows a card as face down until it is uncovered; its own rule says when.
+        if (rules !== tripeaks && cards.some((c) => !c.up)) return undefined;
       }
       const next = copy(p);
       const left = next[step.from.group]![step.from.index]!;
@@ -400,8 +414,9 @@ export class Referee {
   /** Every position one legal step away. */
   nexts(p: Position): Position[] {
     const out: Position[] = [];
+    const first = this.first(p);
     const add = (step: RefStep) => {
-      const next = this.try(p, step);
+      const next = this.try(p, step, first);
       if (next) out.push(next);
     };
     const refs = (group: string) => (p[group] ?? []).map((_, index) => ({ group, index }));

@@ -5,7 +5,7 @@
 //   rustup component add clippy
 //   npm run wasm [game ...]
 //
-// Each is first linted, built with extra checks and put through test/wasm.test.ts.
+// Each is first linted, built with extra checks and put through its wasm.test.ts.
 // The real one is then made smaller by wasm-opt, which npx fetches, packed for
 // src/search/unpack.ts, and tested as it is.
 import { execFileSync } from 'node:child_process';
@@ -43,22 +43,23 @@ function build(game: string, features: string, profile: 'release' | 'checked'): 
   return packed.length;
 }
 
-let failed = false;
-function test(game: string): void {
+const picked = process.argv.length > 2 ? process.argv.slice(2) : all;
+for (const game of picked) if (!all.includes(game)) throw new Error(`no game ${game}, only ${all.join(', ')}`);
+
+/** Their binaries against the TypeScript, all games at once. */
+function test(): void {
   try {
-    execFileSync('npx', ['vitest', 'run', 'test/wasm.test.ts', '-t', game], { cwd: root, stdio: 'pipe' });
+    execFileSync('npx', ['vitest', 'run', ...picked.map((game) => `src/games/${game}/wasm.test.ts`)], { cwd: root, stdio: 'pipe' });
   } catch (e) {
-    failed = true;
-    console.error(`${game} FAILED its checks\n${(e as { stdout?: Buffer }).stdout ?? e}`);
+    process.exitCode = 1;
+    console.error(`FAILED\n${(e as { stdout?: Buffer }).stdout ?? e}`);
   }
 }
-for (const game of process.argv.length > 2 ? process.argv.slice(2) : all) {
-  if (!all.includes(game)) throw new Error(`no game ${game}, only ${all.join(', ')}`);
+
+for (const game of picked) {
   execFileSync('cargo', ['clippy', '--quiet', '--target', 'wasm32-unknown-unknown', '--features', game, '--', '-D', 'warnings'], { cwd: join(root, 'wasm'), stdio: 'inherit' });
   build(game, `${game},check`, 'checked');
-  test(game);
-  const size = build(game, game, 'release');
-  test(game);
-  console.log(`${game}: ${size} bytes of text`);
 }
-if (failed) process.exitCode = 1;
+test();
+for (const game of picked) console.log(`${game}: ${build(game, game, 'release')} bytes of text`);
+test();
