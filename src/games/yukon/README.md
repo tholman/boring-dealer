@@ -52,6 +52,6 @@ It takes the best looking move each time, and starts again a little differently 
 
 | | won | lost | unsure | time per deal |
 | --- | --- | --- | --- | --- |
-| Yukon | 88.1% | 6.9% | 5.0% | 0.27 ms |
+| Yukon | 88.1% | 6.9% | 5.0% | 0.25 ms |
 
 From 10,000 random deals, timed on an Apple M2.

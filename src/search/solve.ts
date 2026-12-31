@@ -54,6 +54,8 @@ export interface SolveOptions {
    */
   ms?: number;
   strategy?: Strategy;
+  /** Of a win, write out no more than this many steps, or a few more. Default all. */
+  most?: number;
 }
 
 export interface Solved {
@@ -116,6 +118,7 @@ export class Solver<S, G extends string = string> {
   private prover: Solver<S, G> | undefined;
   /** No position blurs(), so running out of them is a proof. */
   private sure = true;
+  private most = Infinity; // steps to write out
 
   readonly game: Game<S, G>;
 
@@ -133,7 +136,7 @@ export class Solver<S, G extends string = string> {
     const left = ms - Math.floor(ms * OWN_SHARE);
     if (first.outcome !== 'gave-up' || first.states >= maxStates || left < 1) return first;
     this.whole ??= new Solver(this.game.whole());
-    const then = this.whole.search(layout, { ms: left, strategy: 'depth-first', ...(options.maxStates && { maxStates: maxStates - first.states }) });
+    const then = this.whole.search(layout, { ms: left, strategy: 'depth-first', ...(options.most && { most: options.most }), ...(options.maxStates && { maxStates: maxStates - first.states }) });
     return { ...then, states: first.states + then.states };
   }
 
@@ -148,12 +151,12 @@ export class Solver<S, G extends string = string> {
     const how: How = strategy === 'auto' ? usualHow(g) : strategy;
 
     this.sure = true;
+    this.most = options.most ?? Infinity;
     this.table?.clear();
     this.path.length = this.tokens.length = 0;
     const s = g.load(layout);
     this.settle(s);
     if (g.won(s)) return this.solved(s, 0);
-    if (g.dead?.(s)) return { outcome: 'unsolvable', states: 1 };
     if (this.bits) {
       const outcome = this.bits.run(s, maxStates, how, timed);
       const { states, path, length } = this.bits;
@@ -165,6 +168,7 @@ export class Solver<S, G extends string = string> {
         return this.solved(s, states);
       }
     }
+    if (g.dead?.(s)) return { outcome: 'unsolvable', states: 1 };
     g.hash(s, this.key);
     this.seen.add(this.key.lo, this.key.hi);
     const budget = new Budget(maxStates, timed);
@@ -499,7 +503,7 @@ export class Solver<S, G extends string = string> {
     while (this.tokens.length > 0) g.undo(s, this.tokens.pop());
     const steps: Step[] = [];
     const { data, length } = this.path;
-    for (let i = 0; i < length; i++) {
+    for (let i = 0; i < length && steps.length < this.most; i++) {
       g.steps(s, data[i]!, steps);
       g.play(s, data[i]!);
     }

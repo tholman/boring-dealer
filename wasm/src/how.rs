@@ -61,9 +61,20 @@ impl Dice {
 /// mulberry32() in src/cards/rng.ts. Its numbers are these over 2^32.
 pub struct Rng(pub u32);
 impl Rng {
+    const STEP: u32 = 0x6d2b_79f5;
+    /// The number that next() would give after `n` others.
+    #[inline(always)]
+    pub fn after(&self, n: usize) -> u32 {
+        Rng(self.0.wrapping_add(Self::STEP.wrapping_mul(n as u32))).next()
+    }
+    /// Goes on as if next() had been called `n` times.
+    #[inline(always)]
+    pub fn skip(&mut self, n: usize) {
+        self.0 = self.0.wrapping_add(Self::STEP.wrapping_mul(n as u32));
+    }
     #[inline(always)]
     pub fn next(&mut self) -> u32 {
-        self.0 = self.0.wrapping_add(0x6d2b_79f5);
+        self.0 = self.0.wrapping_add(Self::STEP);
         let mut t = self.0;
         t = (t ^ t >> 15).wrapping_mul(t | 1);
         t ^= t.wrapping_add((t ^ t >> 7).wrapping_mul(t | 61));

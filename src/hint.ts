@@ -30,7 +30,7 @@ export interface Hint {
 }
 
 /** Next steps, best first. Empty when no arrangement was won. */
-export function hint<S, G extends string>(game: Game<S, G>, layout: Layout<NoInfer<G>>, options: HintOptions = {}): Hint[] {
+export function hint<S, G extends string>(game: Game<S, G>, layout: Layout<NoInfer<G>>, options: HintOptions = {}, solver = new Solver(game)): Hint[] {
   const { samples = 20, seed = 1, best = false, ...solving } = options;
   whole('samples', samples, 1);
   const first = seedOf(seed);
@@ -42,26 +42,50 @@ export function hint<S, G extends string>(game: Game<S, G>, layout: Layout<NoInf
   });
   hidden.sort((a, b) => a - b); // so nothing of their true order is left to leak into a guess
   const tries = hidden.length > 1 ? samples : 1;
-  const solver = new Solver(game);
-  const hints = new Map<string, Hint>();
-  for (let i = 0; i < tries; i++) {
+  const guess = (i: number): Layout<G> => {
     const cards = shuffle(hidden, (first + i) >>> 0);
     let next = 0;
-    const guess = Object.fromEntries(groups.map(([group, piles]) => [group, piles.map((p) => p.map((c) => formatCard(c.faceUp ? c.card : cards[next++]!, c.faceUp)))]));
-    const step = solver.solve(guess as unknown as Layout<G>, solving).steps?.[0];
+    return Object.fromEntries(groups.map(([group, piles]) => [group, piles.map((p) => p.map((c) => formatCard(c.faceUp ? c.card : cards[next++]!, c.faceUp)))])) as unknown as Layout<G>;
+  };
+  const only: (string | undefined)[] = []; // onlyStep() of the guesses looked at so far
+  const hints = new Map<string, Hint>();
+  for (let i = 0; i < tries; i++) {
+    const step = solver.solve(guess(i), { ...solving, most: 1 }).steps?.[0];
     if (!step) continue;
     const name = JSON.stringify(step);
     const h = hints.get(name);
     if (h) h.wins++;
     else hints.set(name, { step, wins: 1, samples: tries });
-    if (best && settled([...hints.values()], tries - 1 - i)) break;
+    if (!best) continue;
+    const all = [...hints.values()];
+    const lead = all.reduce((a, b) => (b.wins > a.wins ? b : a)); // of equals, the one found first
+    if (settled(all, lead, tries - 1 - i)) break;
+    if (solving.ms !== undefined) continue; // by the clock, whole() may have other forced moves
+    // Can every guess to come only start the same way?
+    const its = JSON.stringify(lead.step);
+    let j = i + 1;
+    while (j < tries && (only[j] ??= onlyStep(game, guess(j))) === its) j++;
+    if (j === tries) break;
   }
   return [...hints.values()].sort((a, b) => b.wins - a.wins); // stable: equal ones stay in the order found
 }
 
-/** With `left` more to come, can none catch up with the first of the best? Of equals, the one found first wins. */
-function settled(hints: readonly Hint[], left: number): boolean {
-  const lead = hints.reduce((a, b) => (b.wins > a.wins ? b : a));
+/** The step any win from here starts with, when there's no choice: a forced move, or the only one. Otherwise ''. */
+function onlyStep<S, G extends string>(game: Game<S, G>, layout: Layout<G>): string {
+  const s = game.load(layout);
+  let move = game.forced?.(s) ?? -1;
+  if (move < 0) {
+    const moves = new Int32Array(game.maxMoves);
+    if (game.moves(s, moves, 0) !== 1) return '';
+    move = moves[0]!;
+  }
+  const steps: Step[] = [];
+  game.steps(s, move, steps);
+  return JSON.stringify(steps[0]);
+}
+
+/** With `left` more to come, can none catch up with `lead`? */
+function settled(hints: readonly Hint[], lead: Hint, left: number): boolean {
   const at = hints.indexOf(lead);
   return left <= lead.wins && hints.every((h, i) => h === lead || h.wins + left < lead.wins + (i < at ? 0 : 1));
 }

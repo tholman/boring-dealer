@@ -84,6 +84,9 @@ pub struct Yukon {
     seq_low: u64,
     seq_high: u64,
     bottom: u64,
+    /// The cards from each down, as dealt, and its column.
+    down: [u64; 64],
+    col: [u8; 64],
     deal: Pairs,
 }
 
@@ -95,7 +98,7 @@ const fn written(x: MaybeUninit<u64>) -> u64 {
 
 impl Yukon {
     pub const fn new() -> Self {
-        Yukon { proofs: false, weights: Weights::NONE, w: [0; 4], under: [0; 256], above: [0; 64], back: [0; 64], depth: [0; 64], seq_low: 0, seq_high: 0, bottom: 0, deal: Pairs::new() }
+        Yukon { proofs: false, weights: Weights::NONE, w: [0; 4], under: [0; 256], above: [0; 64], back: [0; 64], depth: [0; 64], seq_low: 0, seq_high: 0, bottom: 0, down: [0; 64], col: [0; 64], deal: Pairs::new() }
     }
 
     /// The card `id` sits on.
@@ -181,8 +184,10 @@ impl Yukon {
     #[inline(never)]
     fn stranded(&self, p: &Pos) -> bool {
         let home = p.low & p.high;
-        let mut under = [NONE as u8; 64]; // the card it sits on
-        let mut over = [const { MaybeUninit::<u64>::uninit() }; 64]; // the cards above it, for those on the table
+        // The card it sits on. No face-down card has moved, so those are as dealt.
+        let mut under: [u8; 64] = unsafe { *(self.under.as_ptr() as *const [u8; 64]) };
+        let mut over = [const { MaybeUninit::<u64>::uninit() }; 64]; // the cards above it, for those face up on the table
+        let mut whole = [0u64; COLS]; // of a column with face-down cards: all of it
         let mut empty = 0; // KINGS, once some column can get empty
         let mut bottoms = 0;
         // With the lower parent in its own column, and with the upper: above it, that would come along.
@@ -200,14 +205,22 @@ impl Yukon {
                 let next = self.below(p, id);
                 put!(under, id, next as u8);
                 if next == NONE {
+                    bottoms |= bit(id);
+                    break;
+                }
+                if p.up >> next & 1 == 0 {
+                    let down = at!(self.down, next);
+                    bottoms |= down & self.bottom;
+                    column |= down;
+                    whole[c] = column;
                     break;
                 }
                 id = next;
             }
-            bottoms |= bit(id);
             low_up |= column & on_lower(column);
             high_up |= column & on_upper(column);
         }
+        let above_it = |id: u32| if p.up >> id & 1 != 0 { written(at!(over, id)) } else { at!(whole, at!(self.col, id)) & !at!(self.down, id) };
         let mut open = p.top; // can be the top of a column
         let mut stay = !p.up & ALL | home; // face down, or home: no card to move, yet
         let mut back = 0; // home, and can come back
@@ -228,13 +241,13 @@ impl Yukon {
                     let id = look.trailing_zeros();
                     look &= look - 1;
                     // On the table, like every open card that isn't home: written above.
-                    let above = written(at!(over, id));
+                    let above = above_it(id);
                     let parent = parent_of(id);
                     for on in [parent, parent | 1] {
                         if (open & above) >> on & 1 == 0 {
                             // Not above it. Open somewhere else?
                             x |= (open >> on & 1) << id;
-                        } else if left & above & !written(at!(over, on)) != 0 {
+                        } else if left & above & !above_it(on) != 0 {
                             x |= bit(id);
                         }
                     }
@@ -315,6 +328,8 @@ impl Game for Yukon {
                 if i >= down {
                     p.up |= bit(id);
                 }
+                self.down[id as usize] = bit(id) | if on == NONE { 0 } else { self.down[on as usize] };
+                self.col[id as usize] = c as u8;
                 on = id;
             }
             if on != NONE {

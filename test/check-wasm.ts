@@ -15,7 +15,7 @@ export function checkWasm<S>(game: Game<S>, { deals = 60, grades = 12 } = {}): v
   const how = usualHow(game);
   const out = new Int32Array(game.maxMoves);
 
-  /** A position some moves into a deal, as the solver hands it over: settled, and neither won nor dead. */
+  /** A position some moves into a deal, as the solver hands it over: settled, and not won. */
   function position(seed: number, moves: number): S | undefined {
     const rng = mulberry32(seed);
     const s = game.load(game.deal(seed));
@@ -29,7 +29,7 @@ export function checkWasm<S>(game: Game<S>, { deals = 60, grades = 12 } = {}): v
       game.play(s, out[Math.floor(rng() ** 2 * n)]!);
       settle();
     }
-    return game.won(s) || game.dead?.(s) ? undefined : s;
+    return game.won(s) ? undefined : s;
   }
 
   for (const way of game.whole?.() === game ? [how, 'depth-first' as const] : [how]) it(`${game.id}, ${way}: WebAssembly gives the TypeScript's answers, move for move`, () => {
@@ -64,6 +64,7 @@ export function checkWasm<S>(game: Game<S>, { deals = 60, grades = 12 } = {}): v
       const grade = slow.rate(deal, { outcome: 'solved', states: 0, steps: [] });
       expect(fast.rate(deal, { outcome: 'solved', states: 0, steps: [] }), `grade of ${seed}`).toEqual(grade);
       expect([fast.level(deal), slow.level(deal)], `level of ${seed}`).toEqual([grade.difficulty, grade.difficulty]);
+      for (const level of ['easy', 'medium', 'hard'] as const) expect([fast.is(level, deal), slow.is(level, deal)], `${seed} is ${level}`).toEqual([grade.difficulty === level, grade.difficulty === level]);
     }
   });
 }

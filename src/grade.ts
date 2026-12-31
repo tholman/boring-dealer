@@ -95,11 +95,6 @@ export class Grader<S, G extends string = string> {
   level(layout: Layout<NoInfer<G>>): Difficulty {
     const { by, cuts } = this.game.grading ?? DEFAULT_GRADING;
     if (by === 'player') {
-      const enough = (cut: number) => {
-        let won = 0;
-        while (1 - won / PLAYS > cut) won++;
-        return won;
-      };
       const [easy, medium] = [enough(cuts[0]), enough(cuts[1])];
       const won = this.wins(layout, PLAYS, easy, medium);
       return won >= easy ? 'easy' : won >= medium ? 'medium' : 'hard';
@@ -114,6 +109,23 @@ export class Grader<S, G extends string = string> {
       if (hard >= HALF) return 'hard';
       if (easy + left < HALF && hard + left < HALF) return 'medium';
     }
+  }
+
+  /** Is level() this? Quicker still for easy and hard, where only one of the cuts matters. */
+  is(difficulty: Difficulty, layout: Layout<NoInfer<G>>): boolean {
+    if (difficulty === 'medium') return this.level(layout) === 'medium';
+    const { by, cuts } = this.game.grading ?? DEFAULT_GRADING;
+    const hard = difficulty === 'hard';
+    const cut = cuts[hard ? 1 : 0];
+    if (by === 'player') {
+      const need = enough(cut);
+      const under = this.wins(layout, PLAYS, need, need) >= need;
+      return under !== hard;
+    }
+    let over = 0;
+    for (let i = 0; over < HALF && i - over < HALF; i++) if (this.search(layout, i, Math.max(1, Math.floor(cut))) > cut) over++;
+    const under = over < HALF;
+    return under !== hard;
   }
 
   /** The share of `plays` games the player wins. */
@@ -221,6 +233,13 @@ export class Grader<S, G extends string = string> {
       hopeless: undefined, // it can be won, or it wouldn't be graded
     });
   }
+}
+
+/** Games of PLAYS to win for a score of no more than `cut`. */
+function enough(cut: number): number {
+  let won = 0;
+  while (1 - won / PLAYS > cut) won++;
+  return won;
 }
 
 /** Solves and grades one deal. For many, keep a Grader. */

@@ -53,7 +53,7 @@ It takes the best looking move each time, and starts again a little differently 
 
 | | won | lost | unsure | time per deal |
 | --- | --- | --- | --- | --- |
-| Canfield | 87.9% | 8.9% | 3.2% | 0.28 ms |
+| Canfield | 87.9% | 8.9% | 3.2% | 0.27 ms |
 
 From 10,000 random deals, timed on an Apple M2.
 

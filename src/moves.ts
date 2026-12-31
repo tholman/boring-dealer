@@ -36,21 +36,26 @@ export interface StockRule {
 export function tell(game: Pick<Game, 'id' | 'stock'>, layout: Layout, steps: readonly Step[]): Move[] {
   const groups = new Map<string, Card[][]>();
   for (const [group, piles] of Object.entries(layout)) groups.set(group, (piles ?? []).map((pile) => pile.map((c) => readCard(c).card)));
-  const at = ({ group, index }: PileRef): Card[] => {
+  const at = (group: string, index: number): Card[] => {
     let piles = groups.get(group);
     if (!piles) groups.set(group, (piles = []));
     return (piles[index] ??= []);
   };
-  const one = (group: string) => at({ group, index: 0 });
+  const one = (group: string) => at(group, 0);
 
   return steps.map((step): Move => {
     switch (step.type) {
       case 'move': {
-        const from = at(step.from);
-        const to = at(step.to);
-        const cards = step.count === 1 ? [from.pop()!] : from.splice(from.length - step.count);
-        const what = cards.length === 1 ? show(cards[0]!) : `${show(cards[0]!)} to ${show(cards[cards.length - 1]!)}`;
-        const text = `${what} ${onto(step.to, to)}`;
+        const from = at(step.from.group, step.from.index);
+        const to = at(step.to.group, step.to.index);
+        if (step.count === 1) {
+          const card = from.pop()!;
+          const text = `${show(card)} ${onto(step.to, to)}`;
+          to.push(card);
+          return { type: 'move', cards: [formatCard(card)], from: step.from, to: step.to, text };
+        }
+        const cards = from.splice(from.length - step.count);
+        const text = `${show(cards[0]!)} to ${show(cards[cards.length - 1]!)} ${onto(step.to, to)}`;
         for (const c of cards) to.push(c);
         return { type: 'move', cards: cards.map((c) => formatCard(c)), from: step.from, to: step.to, text };
       }
@@ -58,12 +63,16 @@ export function tell(game: Pick<Game, 'id' | 'stock'>, layout: Layout, steps: re
         const { stock } = game;
         if (!stock) throw new Error(`boring-dealer: ${game.id} deals from its stock, but doesn't say where to (stock)`);
         if (stock.closes) {
-          const cards = Array.from({ length: stock.count }, (_, index) => at({ group: stock.to, index }).splice(0)).flat();
+          const cards: Card[] = [];
+          for (let i = 0; i < stock.count; i++) {
+            const pile = at(stock.to, i);
+            while (pile.length > 0) cards.push(pile.pop()!); // one at most
+          }
           while (cards.length < stock.count && one('stock').length > 0) cards.push(one('stock').pop()!);
-          cards.forEach((c, index) => at({ group: stock.to, index }).push(c));
+          for (const [i, c] of cards.entries()) at(stock.to, i).push(c);
           return { type: 'draw', text: 'close up, and fill up from the stock' };
         }
-        for (let i = 0; i < stock.count && one('stock').length > 0; i++) at({ group: stock.to, index: stock.spread ? i : 0 }).push(one('stock').pop()!);
+        for (let i = 0; i < stock.count && one('stock').length > 0; i++) at(stock.to, stock.spread ? i : 0).push(one('stock').pop()!);
         return { type: 'draw', text: 'draw from the stock' };
       }
       case 'redeal': {
@@ -72,7 +81,7 @@ export function tell(game: Pick<Game, 'id' | 'stock'>, layout: Layout, steps: re
         return { type: 'redeal', text: 'turn the waste over' };
       }
       case 'remove': {
-        const cards = step.piles.map((p) => at(p).pop()!);
+        const cards = step.piles.map((p) => at(p.group, p.index).pop()!);
         return { type: 'remove', cards: cards.map((c) => formatCard(c)), piles: step.piles, text: `take away ${cards.map(show).join(' and ')}` };
       }
     }

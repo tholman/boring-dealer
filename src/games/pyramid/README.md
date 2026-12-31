@@ -49,6 +49,6 @@ It keeps a queue of every position it has seen, and carries on from the best loo
 
 | | won | lost | unsure | time per deal |
 | --- | --- | --- | --- | --- |
-| Pyramid | 3.7% | 88.9% | 7.3% | 0.23 ms |
+| Pyramid | 3.7% | 88.9% | 7.3% | 0.21 ms |
 
 From 10,000 random deals, timed on an Apple M2.

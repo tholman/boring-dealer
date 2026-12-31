@@ -173,6 +173,9 @@ impl<G: Game> Search<G> {
         if !self.settle(&mut root, true) {
             return UNFIT;
         }
+        if self.lost(&root) {
+            return LOST;
+        }
         self.begin(root);
         if G::DEEP && deep {
             return self.depth(root);
@@ -182,6 +185,12 @@ impl<G: Game> Search<G> {
             How::Best(w) => self.best(root, w),
             How::Beam(w) => self.beam(root, w),
         }
+    }
+
+    /// Is it dead from the start? On its own, for the size.
+    #[inline(never)]
+    fn lost(&self, root: &G::Pos) -> bool {
+        self.game.dead(root)
     }
 
     /// Lets a depth-first search through everything have `most` positions. A beam goes round and round a lost deal, and this may see the end of it.
@@ -558,7 +567,6 @@ impl<G: Game> Search<G> {
     /// One game by the player: is it won? None when a position doesn't fit.
     fn player(&mut self, mut p: G::Pos, rng: &mut Rng) -> Option<bool> {
         self.seen.clear();
-        let mut rank: Vec<f64> = Vec::new();
         'turns: for _ in 0..MAX_TURNS {
             if !self.settle(&mut p, false) {
                 return None;
@@ -568,18 +576,26 @@ impl<G: Game> Search<G> {
             }
             self.moves.clear();
             self.list(&p);
-            rank.clear();
-            for i in 0..self.moves.len() {
-                rank.push(i as f64 + rng.next() as f64 / 4_294_967_296.0 * WANDER);
-            }
-            for _ in 0..rank.len() {
-                let mut best = 0;
-                for i in 1..rank.len() {
-                    if rank[i] < rank[best] {
-                        best = i;
-                    }
+            // Move i ranks from i up to i + WANDER, so the lowest is one of three: the first not tried yet, or one of
+            // the two after it. Each move has its own number, but only those looked at are worked out.
+            let n = self.moves.len();
+            let dice = Rng(rng.0);
+            rng.skip(n);
+            let rank = |i: usize| if i < n { i as f64 + dice.after(i) as f64 / 4_294_967_296.0 * WANDER } else { f64::INFINITY };
+            let mut first = 0;
+            let mut near = [rank(0), rank(1), rank(2)];
+            while first < n {
+                if near[0] == f64::INFINITY {
+                    first += 1;
+                    near = [near[1], near[2], rank(first + 2)];
+                    continue;
                 }
-                rank[best] = f64::INFINITY;
+                let mut at = (near[1] < near[0]) as usize;
+                if near[2] < near[at] {
+                    at = 2;
+                }
+                near[at] = f64::INFINITY;
+                let best = first + at;
                 let mut q = p;
                 if !self.game.play(&mut q, self.moves[best] & MOVE) {
                     return None;

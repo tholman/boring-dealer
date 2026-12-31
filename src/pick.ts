@@ -62,7 +62,7 @@ export function pick<S, G extends string>(game: Game<S, G>, base: Seed, options:
     const layout = game.deal(seed);
     const solved = solver.solve(layout, solving);
     if (solved.outcome !== 'solved') continue;
-    if (grader && grader.level(layout) !== difficulty) continue;
+    if (grader && !grader.is(difficulty, layout)) continue;
     const result = grader && !kept.grader ? grader.rate(layout, solved) : solved;
     const picked: Picked<G> = { seed, k, layout, result };
     if (!accept || accept(picked)) return picked;

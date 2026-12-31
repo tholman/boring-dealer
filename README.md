@@ -174,23 +174,23 @@ How long each call takes in milliseconds, on an Apple M2. Confidence is how ofte
 
 | game | deal | hint | difficulty | odds | confidence |
 | --- | --- | --- | --- | --- | --- |
-| [`klondike`](./src/games/klondike/README.md), draw 1 | 0.09 | 2.0 | 0.39 | 0.38 | 98.7% |
-| [`klondike`](./src/games/klondike/README.md), draw 3 | 0.41 | 7.2 | 0.56 | 0.33 | 95.7% |
-| [`freecell`](./src/games/freecell/README.md) | 0.19 | 0.22 | 0.68 | 1.5 | 99.6% |
-| [`eightOff`](./src/games/eight-off/README.md) | 0.05 | 0.04 | 0.14 | 0.10 | 100% |
-| [`spider`](./src/games/spider/README.md), 1 suit | 0.20 | 2.6 | 1.3 | 2.0 | 100% |
-| [`spider`](./src/games/spider/README.md), 2 suits | 0.76 | 8.7 | 2.7 | 0.89 | 98.2% |
-| [`spider`](./src/games/spider/README.md), 4 suits | 3.9 | 70 | 16 | 0.55 | 96.4% |
-| [`yukon`](./src/games/yukon/README.md) | 0.25 | 4.7 | 0.37 | 0.27 | 95.0% |
-| [`scorpion`](./src/games/scorpion/README.md) | 0.66 | 2.7 | 0.23 | 0.21 | 99.8% |
-| [`fortyThieves`](./src/games/forty-thieves/README.md) | 5.5 | 32 | 3.5 | 0.40 | 36.6% |
-| [`canfield`](./src/games/canfield/README.md) | 0.23 | 5.1 | 0.68 | 0.17 | 96.8% |
-| [`tripeaks`](./src/games/tripeaks/README.md) | 0.11 | 1.2 | 0.10 | 0.07 | 96.6% |
-| [`pyramid`](./src/games/pyramid/README.md) | 7.0 | 9.4 | 0.48 | 0.09 | 92.7% |
-| [`golf`](./src/games/golf/README.md) | 2.9 | 14 | 0.65 | 0.06 | 98.8% |
-| [`blackHole`](./src/games/black-hole/README.md) | 0.19 | 0.15 | 0.27 | 0.05 | 98.6% |
-| [`acesUp`](./src/games/aces-up/README.md) | 0.64 | 2.9 | 0.21 | 0.04 | 23.6% |
-| [`monteCarlo`](./src/games/monte-carlo/README.md) | 0.39 | 1.6 | 0.17 | 0.13 | 99.2% |
+| [`klondike`](./src/games/klondike/README.md), draw 1 | 0.08 | 0.27 | 0.36 | 0.35 | 98.7% |
+| [`klondike`](./src/games/klondike/README.md), draw 3 | 0.38 | 5.3 | 0.52 | 0.31 | 95.7% |
+| [`freecell`](./src/games/freecell/README.md) | 0.20 | 0.21 | 0.67 | 1.1 | 99.6% |
+| [`eightOff`](./src/games/eight-off/README.md) | 0.05 | 0.03 | 0.13 | 0.09 | 100% |
+| [`spider`](./src/games/spider/README.md), 1 suit | 0.19 | 2.4 | 1.1 | 1.6 | 100% |
+| [`spider`](./src/games/spider/README.md), 2 suits | 0.74 | 8.2 | 2.6 | 0.75 | 98.2% |
+| [`spider`](./src/games/spider/README.md), 4 suits | 3.6 | 60 | 15 | 0.47 | 96.4% |
+| [`yukon`](./src/games/yukon/README.md) | 0.23 | 3.5 | 0.33 | 0.22 | 95.0% |
+| [`scorpion`](./src/games/scorpion/README.md) | 0.55 | 2.4 | 0.20 | 0.19 | 99.8% |
+| [`fortyThieves`](./src/games/forty-thieves/README.md) | 5.2 | 16 | 3.4 | 0.33 | 36.6% |
+| [`canfield`](./src/games/canfield/README.md) | 0.22 | 4.8 | 0.64 | 0.16 | 96.8% |
+| [`tripeaks`](./src/games/tripeaks/README.md) | 0.11 | 0.89 | 0.09 | 0.07 | 96.6% |
+| [`pyramid`](./src/games/pyramid/README.md) | 6.0 | 5.6 | 0.39 | 0.07 | 92.7% |
+| [`golf`](./src/games/golf/README.md) | 2.6 | 7.8 | 0.59 | 0.05 | 98.8% |
+| [`blackHole`](./src/games/black-hole/README.md) | 0.18 | 0.14 | 0.26 | 0.05 | 98.6% |
+| [`acesUp`](./src/games/aces-up/README.md) | 0.61 | 0.66 | 0.20 | 0.04 | 23.6% |
+| [`monteCarlo`](./src/games/monte-carlo/README.md) | 0.33 | 1.4 | 0.15 | 0.11 | 99.2% |
 
 Aces Up and Forty Thieves are low because it rarely proves a deal is lost. Every deal it gives you can still be won.
 

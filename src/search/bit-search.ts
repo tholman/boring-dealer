@@ -98,7 +98,7 @@ export class BitSearch<S> implements PackedSearch<S> {
     this.arena = new Int32Array(Math.max(4096, maxMoves * 2));
   }
 
-  /** Searches from `s`, or says 'unfit' when it can't be packed. `s` must not be won, or dead, once settled. */
+  /** Searches from `s`, or says 'unfit' when it can't be packed. `s` must not be won, once settled. */
   run(s: S, maxStates: number, how: How, timed = false): BitOutcome | 'unfit' {
     this.length = 0;
     this.sure = true;
@@ -107,6 +107,7 @@ export class BitSearch<S> implements PackedSearch<S> {
     this.settle(0, true);
     this.see(0);
     this.states = 1;
+    if (this.g.dead?.(this.p, 0)) return 'lost';
     const budget = new Budget(maxStates, timed);
     return how === 'beam' ? this.beam(budget, s) : how === 'best-first' ? this.best(budget, s) : this.depth(budget);
   }

@@ -152,7 +152,7 @@ export function dealerFor<S, G extends string>(game: Game<S, G>): Dealer<G> {
     },
 
     hint(table, { guesses, ...limit } = {}) {
-      const [best] = hint(game, table, { ...states(limit), ...(guesses !== undefined && { samples: guesses }), best: true });
+      const [best] = hint(game, table, { ...states(limit), ...(guesses !== undefined && { samples: guesses }), best: true }, (solver ??= new Solver(game)));
       return best ? tell(game, table as Layout, [best.step])[0]! : null;
     },
 
@@ -168,7 +168,7 @@ export function dealerFor<S, G extends string>(game: Game<S, G>): Dealer<G> {
     },
 
     lastWinnable(tables, options) {
-      const last = lastWinnable(game, tables, states(options));
+      const last = lastWinnable(game, tables, states(options), (solver ??= new Solver(game)));
       return last ? { index: last.index, moves: moves(tables[last.index]!, last.result), proven: last.proven } : null;
     },
   };

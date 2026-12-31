@@ -239,6 +239,9 @@ impl Game for Spider {
         let mut look = [0u32; COLS];
         let mut by_rank = [0u32; 32];
         let mut by_suit = [0u32; 4];
+        // The ranks on top of some column, in all and by suit.
+        let mut shown = 0u32;
+        let mut suit_ranks = [0u32; 4];
         let mut first_empty = COLS;
         for c in 0..COLS {
             let x = at!(self.piles, p.col[c]).info;
@@ -251,6 +254,8 @@ impl Game for Spider {
             }
             by_rank[(x & 15) as usize] |= 1 << c;
             by_suit[((x >> 8) & 3) as usize] |= 1 << c;
+            shown |= 1 << (x & 15);
+            suit_ranks[((x >> 8) & 3) as usize] |= 1 << (x & 15);
         }
         for a in 0..COLS {
             let x = look[a];
@@ -258,9 +263,12 @@ impl Game for Spider {
                 continue;
             }
             let (low, run, suit) = (x & 15, (x >> 4) & 15, (x >> 8) & 3);
+            // The tops its cards could go on, but for the last: ranks low + 1 to low + run - 1.
+            let mut ranks = (if self.proofs { shown } else { at!(suit_ranks, suit) }) & ((1 << run) - 2) << low;
             let mut to = 0;
-            for r in low + 1..low + run {
-                to |= by_rank[(r & 31) as usize];
+            while ranks != 0 {
+                to |= at!(by_rank, ranks.trailing_zeros());
+                ranks &= ranks - 1;
             }
             to = (if self.proofs { to } else { to & by_suit[suit as usize] }) | by_rank[((low + run) & 31) as usize];
             while to != 0 {
@@ -304,10 +312,11 @@ impl Game for Spider {
             }
             if self.suits == 1 {
                 for a in 0..COLS {
-                    for k in (1..(look[a] >> 4) & 15).rev() {
-                        if by_rank[((look[a] & 15) + k + 1 & 31) as usize] == 0 {
-                            continue;
-                        }
+                    // k go, where the one after them could go on some top.
+                    let mut ks = shown >> ((look[a] & 15) + 1) & ((1 << ((look[a] >> 4) & 15)) - 1) & !1;
+                    while ks != 0 {
+                        let k = 31 - ks.leading_zeros();
+                        ks ^= 1 << k;
                         out.push(58 << RATE | a as u32 | to | k << 8);
                     }
                 }

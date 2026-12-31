@@ -47,6 +47,6 @@ It keeps a queue of every position it has seen, and carries on from the best loo
 
 | | won | lost | unsure | time per deal |
 | --- | --- | --- | --- | --- |
-| Monte Carlo | 88.0% | 11.2% | 0.8% | 0.11 ms |
+| Monte Carlo | 88.0% | 11.2% | 0.8% | 0.10 ms |
 
 From 10,000 random deals, timed on an Apple M2.

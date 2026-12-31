@@ -39,6 +39,10 @@ pub struct Golf {
     most_odd: u32,
     most_even: u32,
     tight: Vec<Tight>,
+    /// The ranks on top of the first three columns, the next two and the last two, by their lengths.
+    tops: [u16; 512],
+    tops_mid: [u16; 64],
+    tops_last: [u16; 64],
 }
 
 impl Golf {
@@ -54,16 +58,15 @@ impl Golf {
             most_odd: 0,
             most_even: 0,
             tight: Vec::new(),
+            tops: [0; 512],
+            tops_mid: [0; 64],
+            tops_last: [0; 64],
         }
     }
 
     #[inline(always)]
     fn playable(&self, x: u32) -> bool {
-        let mut tops = 0;
-        for c in 0..COLS as u32 {
-            tops |= at!(self.bit, c << 3 | (x >> (3 * c)) & 7);
-        }
-        tops & at!(MATCH, x >> TOP) != 0
+        (at!(self.tops, x & 511) | at!(self.tops_mid, x >> 9 & 63) | at!(self.tops_last, x >> 15 & 63)) as u32 & at!(MATCH, x >> TOP) != 0
     }
 }
 
@@ -112,6 +115,15 @@ impl Game for Golf {
                     self.tight.push(Tight { col: 3 * c as u32, at: i as u32, odd: ODD[r] * (u + 1), even: EVEN[r] * (u + 1) });
                 }
             }
+        }
+        let bit = &self.bit;
+        let top = |c: usize, len: usize| bit[c << 3 | len & 7] as u16;
+        for x in 0..64 {
+            self.tops_mid[x] = top(3, x) | top(4, x >> 3);
+            self.tops_last[x] = top(5, x) | top(6, x >> 3);
+        }
+        for x in 0..512 {
+            self.tops[x] = top(0, x) | top(1, x >> 3) | top(2, x >> 6);
         }
         self.most_odd = (1..14).map(|r| ODD[r] * most[r]).sum();
         self.most_even = (1..14).map(|r| EVEN[r] * most[r]).sum();
@@ -167,7 +179,7 @@ impl Game for Golf {
         if short(for_odd, p.odd) || short(for_even, even) {
             return true;
         }
-        if short_group(p.odd, all_even, 0) || short_group(even, all_odd >> 4, (all_odd & 15) as i32) || no_start(p.odd, even, all_odd - p.odd, all_even - even) {
+        if no_start(p.odd, even, all_odd - p.odd, all_even - even) || short_group(p.odd, all_even, 0) || short_group(even, all_odd >> 4, (all_odd & 15) as i32) {
             return true;
         }
         if !short(for_odd, self.most_odd) && !short(for_even, self.most_even) {

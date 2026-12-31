@@ -47,7 +47,11 @@ pub struct Pyramid {
     shift: [u32; PAIRS],
     size: [u32; PAIRS],
     need: [u8; PAIRS << 8],
+    held: [[u64; 64]; 4],
 }
+
+/// An 8 for each rank but the King, in what dead() counts.
+const EIGHTS: u64 = 0x8888_8888_8888;
 
 /// Slots with a card on them: slot i of row r (from 0) lies under i + r + 1 and i + r + 2.
 #[inline(always)]
@@ -68,30 +72,24 @@ const fn high_bit(x: u32) -> u32 {
 }
 
 /// The slots that can't be exposed at the same time as slot i: all it covers, and all that cover it.
-fn related() -> [u32; N] {
+const RELATED: [u32; N] = {
     let mut out = [0; N];
-    for i in 0..N as u32 {
-        let mut under = 1u32 << i;
-        loop {
-            let more = under | (0..21).filter(|&s| {
-                let row = (0..).find(|r| (r + 1) * (r + 2) / 2 > s).unwrap_or(0);
-                under >> (s + row + 1) & 3 != 0
-            }).fold(0, |x, s| x | 1 << s);
-            if more == under {
-                break;
-            }
-            under = more;
+    let mut i = 0;
+    while i < N {
+        let mut over = covered(1 << i);
+        while over | covered(over) != over {
+            over |= covered(over);
         }
-        under &= !(1 << i);
-        out[i as usize] |= under;
-        for j in 0..N as u32 {
-            if under >> j & 1 != 0 {
-                out[j as usize] |= 1 << i;
-            }
+        out[i] |= over;
+        let mut j = 0;
+        while j < N {
+            out[j] |= (over >> j & 1) << i;
+            j += 1;
         }
+        i += 1;
     }
     out
-}
+};
 
 impl Pyramid {
     pub const fn new() -> Self {
@@ -112,6 +110,7 @@ impl Pyramid {
             shift: [0; PAIRS],
             size: [0; PAIRS],
             need: [0; PAIRS << 8],
+            held: [[0; 64]; 4],
         }
     }
 
@@ -177,7 +176,7 @@ impl Pyramid {
         }
     }
 
-    fn fill_need(&mut self, g: usize, slots: &[u32], low: usize, related: &[u32; N]) {
+    fn fill_need(&mut self, g: usize, slots: &[u32], low: usize) {
         let mut most = [0u8; 256];
         let lower = (1usize << low) - 1;
         for x in 0..1usize << slots.len() {
@@ -188,7 +187,7 @@ impl Pyramid {
                 let rest = x ^ 1 << i;
                 best = most[rest];
                 for j in low..slots.len() {
-                    if x >> j & 1 != 0 && related[slots[i] as usize] >> slots[j] & 1 == 0 {
+                    if x >> j & 1 != 0 && RELATED[slots[i] as usize] >> slots[j] & 1 == 0 {
                         best = best.max(1 + most[rest ^ 1 << j]);
                     }
                 }
@@ -229,7 +228,6 @@ impl Game for Pyramid {
                 self.slots_of[self.rank[i] as usize] |= 1 << i;
             }
         }
-        let related = related();
         let mut counts = 0;
         let mut at = 0;
         self.sorted_bit.fill(0);
@@ -241,7 +239,7 @@ impl Game for Pyramid {
             slots.extend(of(self.slots_of[KING - r]));
             self.shift[g] = at;
             self.size[g] = (1 << slots.len()) - 1;
-            self.fill_need(g, &slots, low, &related);
+            self.fill_need(g, &slots, low);
             for &i in &slots {
                 self.sorted_bit[i as usize] = 1 << at;
                 at += 1;
@@ -255,11 +253,22 @@ impl Game for Pyramid {
             self.stock_of[r] |= 1 << i;
             self.partners[i] = if r == KING { !0 } else { self.slots_of[KING - r] };
         }
+        for (part, held) in self.held.iter_mut().enumerate() {
+            for set in 1..64usize {
+                let r = match self.stock_rank.get(6 * part + set.trailing_zeros() as usize) {
+                    Some(&r) if 6 * part + (set.trailing_zeros() as usize) < self.total as usize => r as usize,
+                    _ => KING,
+                };
+                // Where dead() has a rank's need: g's lower four bits are for 12 - g, the upper for g + 1.
+                let one = if r == KING { 0 } else if r > PAIRS { 1 << (8 * (KING - 1 - r)) } else { 16 << (8 * (r - 1)) };
+                held[set] = held[set & (set - 1)] + one;
+            }
+        }
         for i in 0..N {
             self.frees[grid(1 << i).trailing_zeros() as usize] = match self.rank[i] as usize {
                 0 => 0,
                 KING => grid(1 << i),
-                r => grid(self.slots_of[KING - r] & !related[i]),
+                r => grid(self.slots_of[KING - r] & !RELATED[i]),
             };
         }
         self.coming.fill(0);
@@ -386,13 +395,13 @@ impl Game for Pyramid {
     #[inline(always)]
     fn dead(&self, p: &Pos) -> bool {
         let stock = p.waste | (1 << self.total) - (1 << (p.counts & 31));
+        let mut need = 0u64;
         for g in 0..PAIRS {
-            let x = at!(self.need, g as u32 * 256 | (p.sorted >> at!(self.shift, g)) & at!(self.size, g)) as u32;
-            if x != 0 && ((stock & at!(self.stock_of, KING - 1 - g)).count_ones() < x & 15 || (stock & at!(self.stock_of, g + 1)).count_ones() < x >> 4) {
-                return true;
-            }
+            need |= (at!(self.need, g as u32 * 256 | (p.sorted >> at!(self.shift, g)) & at!(self.size, g)) as u64) << (8 * g);
         }
-        self.locked(p)
+        // Four of a rank at most, so what borrows from its 8 falls short.
+        let held = at!(self.held[0], stock & 63) + at!(self.held[1], stock >> 6 & 63) + at!(self.held[2], stock >> 12 & 63) + at!(self.held[3], stock >> 18 & 63);
+        ((held | EIGHTS) - need) & EIGHTS != EIGHTS || self.locked(p)
     }
 
     #[inline(always)]
